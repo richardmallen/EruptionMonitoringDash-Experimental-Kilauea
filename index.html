@@ -1,0 +1,1069 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Experimental Eruption Monitoring Dash: Hawaiʻi</title>
+<meta name="description" content="An experiment, not an official eruption forecast. Live seismicity, cross sections, GPS, tilt, webcams and HVO notices for Kīlauea, Mauna Loa and the Island of Hawaiʻi, from USGS and Nevada Geodetic Laboratory data.">
+<link rel="preconnect" href="https://fonts.gstatic.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@600&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{color-scheme:dark;--bg:#111214;--panel:#1a1c1f;--line:#2c2f34;--ink:#eceae6;--mute:#9a9a96;--lava:#ff5a1f;--ash:#c9c4bb;--ok:#3fbf6f;--warn:#f2c230;--orange:#ff8c1a;--red:#e0322b}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+a{color:#ffb08a}
+header.top{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;padding:14px 20px;border-bottom:1px solid var(--line);background:#0b0b0c}
+header.top h1{font:600 22px/1.1 "IBM Plex Sans Condensed",sans-serif;margin:0;letter-spacing:.01em}
+header.top h1 span{color:var(--lava)}
+header.top h1 small{display:block;font:400 13px/1.3 "IBM Plex Sans",sans-serif;color:var(--mute);margin-top:3px}
+.disclaimer{background:#3a2f0a;border-bottom:1px solid #f2c230;color:#fff3c9;padding:9px 20px;font-size:14px}
+.disclaimer b{color:#fff}
+.exp{font:600 11px/1.4 "IBM Plex Sans",sans-serif;background:#f2c230;color:#1a1500;border-radius:3px;padding:1px 6px;white-space:nowrap;vertical-align:middle}
+.badges{display:flex;flex-wrap:wrap;gap:8px}
+.badge{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:6px;padding:4px 10px;font-size:13px;background:var(--panel)}
+.badge b{font-weight:600}
+.cc{width:12px;height:12px;border-radius:2px;display:inline-block}
+.status{margin-left:auto;font-size:12px;color:var(--mute);text-align:right}
+nav.tabs{display:flex;gap:2px;padding:0 12px;border-bottom:1px solid var(--line);overflow-x:auto;background:#0b0b0c}
+main>section{scroll-margin-top:100vh} /* links like #forecast open at the top, with the disclaimer in view */
+nav.tabs button{flex:none;background:none;border:0;color:var(--mute);font:500 15px "IBM Plex Sans",sans-serif;padding:12px 14px;border-bottom:3px solid transparent;cursor:pointer;white-space:nowrap;min-height:44px}
+nav.tabs button.on{color:var(--ink);border-bottom-color:var(--lava)}
+nav.tabs button:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--lava);outline-offset:2px}
+main{padding:14px 16px 40px;max-width:1700px;margin:0 auto}
+.controls{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:end;margin-bottom:12px}
+.controls label{display:flex;flex-direction:column;font-size:12px;color:var(--mute);gap:3px}
+select,input[type=number],input[type=text]{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:5px;padding:7px 8px;font:15px "IBM Plex Sans",sans-serif;min-height:38px}
+input[type=number]{width:90px}
+button.btn{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:5px;padding:8px 12px;font:500 14px "IBM Plex Sans",sans-serif;cursor:pointer;min-height:38px}
+button.btn.on,button.btn:hover{border-color:var(--lava)}
+button.btn.on{background:#3a1a0e}
+.stats{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 12px;min-width:130px}
+.stat .v{font:600 22px/1.2 "IBM Plex Sans Condensed",sans-serif}
+.stat .k{font-size:12px;color:var(--mute)}
+.grid2{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:12px}
+@media(max-width:1000px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.card h2{font:600 15px/1.3 "IBM Plex Sans",sans-serif;margin:0 0 6px}
+.card .sub{font-size:12px;color:var(--mute);margin:-2px 0 6px}
+#map{height:560px;border-radius:6px;background:#222}
+.plot{width:100%}
+#xsec{height:560px}
+#thist{height:720px}
+.legend{font-size:12px;color:var(--mute);display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin-top:6px}
+.ramp{width:120px;height:10px;border-radius:2px;background:linear-gradient(90deg,#440154,#3b528b,#21918c,#5ec962,#fde725)}
+.leaflet-container{font:13px "IBM Plex Sans",sans-serif}
+.lbl{background:none;border:0;color:#fff;font-weight:600;text-shadow:0 0 3px #000,0 0 3px #000}
+.hidden{display:none!important}
+.cams{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}
+.cam{background:#000;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.cam img{width:100%;aspect-ratio:16/9;object-fit:cover;display:block;background:#222;cursor:zoom-in}
+.cam .cap{padding:6px 9px;font-size:13px;display:flex;justify-content:space-between;gap:8px}
+.cam .cap span{color:var(--mute);text-align:right}.cam .cap b{flex:none}
+.cam .err{aspect-ratio:16/9;display:flex;align-items:center;justify-content:center;color:var(--mute);font-size:13px;padding:10px;text-align:center}
+.notices{display:flex;flex-direction:column;gap:8px}
+.notice{border:1px solid var(--line);border-radius:6px;padding:8px 12px;background:#15171a}
+.notice summary{cursor:pointer;display:flex;gap:10px;flex-wrap:wrap;align-items:baseline}
+.notice summary .t{font-weight:600}
+.notice summary .d{color:var(--mute);font-size:13px}
+.notice .body{font-size:14px;margin-top:6px;white-space:pre-wrap}
+.tag{font-size:11px;border-radius:3px;padding:1px 6px;background:#333;color:#ddd}
+.tag.VV{background:#5a2a0e}.tag.SR{background:#1e3a5a}.tag.DU{background:#2a2a2a}
+.summary24{font-size:15px;line-height:1.6}
+.summary24 li{margin-bottom:4px}
+.tilt{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:10px}
+.tilt figure{margin:0;background:#fff;border-radius:6px;overflow:hidden}
+.tilt img{width:100%;display:block}
+.tilt figcaption{background:var(--panel);color:var(--ink);font-size:13px;padding:6px 9px}
+.note{font-size:13px;color:var(--mute)}
+.fc{margin-bottom:12px;border-color:#5a2a0e;background:linear-gradient(90deg,#26140c,var(--panel) 60%)}
+.fcgrid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:14px}
+@media(max-width:900px){.fcgrid{grid-template-columns:minmax(0,1fr)}}
+.fc .big{font:600 26px/1.15 "IBM Plex Sans Condensed",sans-serif;color:#ffb08a;margin:2px 0 4px}
+.fc p{margin:4px 0;font-size:14px}
+.fc .live{color:#fff;background:var(--red);border-radius:4px;padding:1px 8px;font-size:13px;font-weight:600}
+.probbox{min-width:260px}.probbox table{border-collapse:collapse;width:100%;font-size:14px}.probbox td{padding:2px 6px 2px 0;white-space:nowrap}
+.probbox .pv{font:600 18px 'IBM Plex Sans Condensed',sans-serif;text-align:right;padding-right:10px}.probbox td:last-child{width:100%}
+.pbar{display:block;height:8px;border-radius:2px;background:#ff5a1f;min-width:2px}
+.ovgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:12px}@media(max-width:1000px){.ovgrid{grid-template-columns:minmax(0,1fr)}}
+.ovtext p{margin:6px 0 10px;font-size:15px}.ovtext h3{font:600 14px 'IBM Plex Sans',sans-serif;color:var(--mute);margin:14px 0 2px}
+.cams.c8{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
+.legend .ep{display:inline-block;width:14px;height:10px;background:rgba(255,90,31,.55);border-radius:2px}
+#lightbox{position:fixed;inset:0;background:rgba(0,0,0,.9);display:flex;align-items:center;justify-content:center;z-index:9999;cursor:zoom-out}
+#lightbox img{max-width:96vw;max-height:92vh}
+details.settings{margin-top:20px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1><span>Experimental</span> Eruption Monitoring Dash<small>Hawaiʻi volcanoes</small></h1>
+  <div class="badges" id="badges"><span class="note">Loading alert levels…</span></div>
+  <div class="status" id="status">Starting…</div>
+</header>
+<div class="disclaimer" role="note"><b>This is an experiment, not an official eruption forecast.</b> The GPS-based onset dates and probabilities are a research idea checked only against past episodes, and may be wrong. This page is not a USGS or Hawaiian Volcano Observatory (HVO) product. Do not use it for safety decisions. For official information, see <a href="https://www.usgs.gov/volcanoes/kilauea/volcano-updates" target="_blank" rel="noopener">HVO's Kīlauea updates</a>.</div>
+<nav class="tabs" id="tabs">
+  <button data-tab="overview" class="on">Overview</button>
+  <button data-tab="forecast">Experimental forecast</button>
+  <button data-tab="geodesy">GPS &amp; tilt</button>
+  <button data-tab="updates">Updates &amp; webcams</button>
+  <button data-tab="island">Seismicity overview</button>
+  <button data-tab="kilauea">Kīlauea</button>
+  <button data-tab="maunaloa">Mauna Loa</button>
+</nav>
+<main>
+  <div id="gpshelp" class="card hidden" style="margin-bottom:12px;border-color:#f2c230">
+    <b>GPS needs the local helper.</b> Browsers won't let a page read USGS GPS files directly, so GPS, baselines and the experimental forecast need <code>serve.py</code>, which sits in the same folder as this file. In Terminal, run <code>python3 ~/Downloads/hawaii-dashboard/serve.py</code> (adjust the path to wherever you saved the folder). The dashboard then opens at <a href="http://localhost:8765/">http://localhost:8765/</a> with GPS working. Earthquakes, notices, webcams and tilt work either way.
+  </div>
+  <!-- Overview -->
+  <section id="overview" class="hidden">
+    <div class="ovgrid">
+      <div class="card ovtext" id="ovtext"><p class="note">Loading…</p></div>
+      <div class="card"><h2>Webcams</h2><div class="sub">Latest stills, reloaded every minute. Click to enlarge; all cameras are on the Updates tab.</div><div class="cams c8" id="ovcams"></div></div>
+    </div>
+    <div class="grid2" style="margin-top:12px">
+      <div class="card"><h2>Caldera GPS baseline (UWEV–CRIM) against the levels where past episodes began</h2><div class="sub" id="ovblsub">Zero is the level just before the last episode began. Orange ticks: level at each earlier onset. Shaded: where past onsets happened. <a href="#forecast">Forecast details</a></div><div id="ovbl" class="plot" style="height:420px"></div></div>
+      <div class="card"><h2>Pause before each episode and fountaining duration</h2><div class="sub">Bars: days of pause before each episode (outlined bar = the current pause). Dots: hours of fountaining.</div><div id="ovpause" class="plot" style="height:420px"></div></div>
+    </div>
+  </section>
+
+  <!-- Seismicity view, shared by the three region tabs -->
+  <section id="seis">
+    <div class="controls">
+      <label>Min magnitude<input type="number" id="minmag" value="0.5" step="0.1" min="-1" max="6"></label>
+      <label>Days back<input type="number" id="days" value="60" step="1" min="1" max="365"></label>
+      <label>Profile<select id="profile"></select></label>
+      <label>Swath width (km)<input type="number" id="swath" value="6" step="0.5" min="0.5" max="100"></label>
+      <button class="btn" id="drawbtn" title="Click two points on the map">Draw custom profile</button>
+      <label>Map base<select id="basemap"><option value="relief">Shaded relief</option><option value="imagery">Imagery</option><option value="topo">Topographic</option><option value="dark">Dark</option></select></label>
+    </div>
+    <div class="card fc" id="fcA"></div>
+    <div class="stats" id="stats"></div>
+    <div class="grid2">
+      <div class="card">
+        <h2 id="maptitle">Seismicity map</h2>
+        <div class="sub" id="mapsub"></div>
+        <div id="map"></div>
+        <div class="legend"><span>Older</span><span class="ramp"></span><span>Newer</span><span>· size = magnitude · white ring = last 24 h · ▲ GPS station</span></div>
+      </div>
+      <div class="card">
+        <h2 id="xtitle">Cross section</h2>
+        <div class="sub" id="xsub"></div>
+        <div id="xsec" class="plot"></div>
+      </div>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <h2>Time history</h2>
+      <div class="sub legend" id="tsub" style="display:block">Magnitude vs time, daily rate (UTC days), cumulative count and cumulative seismic moment (M₀ = 10^(1.5M + 9.1) N·m, all magnitude types treated as Mw). <span class="ep"></span> orange bands = Kīlauea summit lava fountaining episodes.</div>
+      <div id="thist" class="plot"></div>
+    </div>
+  </section>
+
+  <!-- Forecast -->
+  <section id="forecast" class="hidden">
+    <div class="stats" id="fcstats"></div>
+    <div class="card">
+      <h2>Caldera GPS baseline (UWEV–CRIM) against the levels where past episodes began</h2>
+      <div class="controls" style="margin:4px 0 6px"><label>Window<select id="fcwin"><option value="45">45 days</option><option value="90" selected>90 days</option><option value="180">6 months</option><option value="400">Since episode 39</option></select></label></div>
+      <div class="sub" id="fcsub"></div>
+      <div id="fcplot" class="plot" style="height:520px"></div>
+      <div class="legend"><span class="ep"></span><span>fountaining episode</span><span style="color:#ff5a1f">━ level at each onset</span><span style="color:#f2c230">┅ previous onset level (the target)</span><span>shaded: range where past onsets happened (−4 to +12 mm of target) · grey dots: daily solutions<span class="localonly"> · white line: hourly from 5-minute kinematic GPS</span> · dotted: current rate extrapolated</span></div>
+    </div>
+    <div class="grid2" style="margin-top:12px">
+      <div class="card"><h2>Chance of onset, from past episodes <span class="exp">Experimental</span></h2><div class="sub">Probability that fountaining starts within each period, given it hasn't started yet. Based on how far past onsets fell from this same estimate.</div><div id="fcprob" class="plot" style="height:300px"></div></div>
+      <div class="card"><h2>How close to the target each episode began</h2><div class="sub">Baseline level at each onset minus the level at the previous onset (mm). Near zero means the summit had regained what the previous episode lost.</div><div id="fcover" class="plot" style="height:300px"></div></div>
+    </div>
+    <div class="card" style="margin-top:12px"><h2>Method and caveats</h2><div class="note" id="fcmethod"></div></div>
+  </section>
+
+  <!-- Geodesy -->
+  <section id="geodesy" class="hidden">
+    <div class="controls">
+      <label>GPS station<select id="gpssta"></select></label>
+      <label>Solution<select id="gpssol"><option value="daily">Daily (NGL, IGS20)</option><option value="kin" class="localonly">5-minute kinematic (USGS, when available)</option></select></label>
+      <label>Window<select id="gpswin"><option value="30">30 days</option><option value="90" selected>90 days</option><option value="365">1 year</option><option value="730">2 years</option><option value="2500">Since 2020</option></select></label>
+      <label><span><input type="checkbox" id="gpsdetrend"> Remove long-term trend</span></label>
+    </div>
+    <div class="grid2">
+      <div class="card">
+        <h2 id="gpstitle">GPS position</h2>
+        <div class="sub" id="gpssub"></div>
+        <div id="gpsplot" class="plot" style="height:560px"></div>
+      </div>
+      <div class="card">
+        <h2>Baseline length change</h2>
+        <div class="controls" style="margin:4px 0 6px">
+          <label>Preset<select id="blpreset"></select></label>
+          <label>Station A<select id="blA"></select></label>
+          <label>Station B<select id="blB"></select></label>
+        </div>
+        <div class="sub" id="blsub"></div>
+        <div id="blplot" class="plot" style="height:440px"></div>
+      </div>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <h2>Electronic tilt (HVO plots)</h2>
+      <div class="sub">Raw tiltmeter data aren't published as a public feed, so these are HVO's own plots, reloaded every 10 minutes. Click any plot to enlarge.</div>
+      <div class="tilt" id="tilt"></div>
+    </div>
+  </section>
+
+  <!-- Updates -->
+  <section id="updates" class="hidden">
+    <div class="card fc" id="fcB"></div>
+    <div class="grid2">
+      <div class="card">
+        <h2>Last 24 hours</h2>
+        <div class="sub">Generated in the page from the live catalog, GPS and HVO notices.</div>
+        <ul class="summary24" id="sum24"><li>Waiting for data…</li></ul>
+      </div>
+      <div class="card">
+        <h2>Livestreams</h2>
+        <div class="sub">USGS runs YouTube livestreams of Halemaʻumaʻu when conditions allow.</div>
+        <ul>
+          <li><a href="https://www.youtube.com/watch?v=HggWKlZv9yk" target="_blank" rel="noopener">V1cam livestream: west Halemaʻumaʻu</a></li>
+          <li><a href="https://url.usgs.gov/v2cam" target="_blank" rel="noopener">V2cam livestream: east Halemaʻumaʻu</a></li>
+          <li><a href="https://url.usgs.gov/v3cam" target="_blank" rel="noopener">V3cam livestream: south Halemaʻumaʻu</a></li>
+          <li><a href="https://www.youtube.com/@usgs/streams" target="_blank" rel="noopener">All USGS streams</a></li>
+          <li><a href="https://www.usgs.gov/volcanoes/kilauea/summit-webcams" target="_blank" rel="noopener">HVO webcam pages</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <h2>Webcams</h2>
+      <div class="sub">Latest still from each HVO camera, reloaded every minute. Click to enlarge.</div>
+      <div class="cams" id="cams"></div>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <h2>HVO notices, last 7 days, and recent VONAs</h2>
+      <div class="sub">Click a notice to read its summary. Full text is linked.</div>
+      <div class="notices" id="notices"></div>
+    </div>
+  </section>
+
+  <details class="settings card">
+    <summary>Data sources and settings</summary>
+    <p class="note">Earthquakes: USGS FDSN event service (ANSS ComCat, HVO network), refreshed every minute. Alert levels, notices and VONAs: USGS HANS API. Webcams and tilt plots: images served by volcanoes.usgs.gov. GPS: Nevada Geodetic Laboratory (University of Nevada, Reno) daily IGS20 positions, final plus rapid solutions. <span class="localonly">USGS 5-minute kinematic solutions when USGS allows the helper to read them.</span><span class="hostedonly hidden">This site copies NGL's files every few hours. <span id="gpscopied"></span></span></p>
+    <p class="note">GPS citation: Blewitt, G., W. C. Hammond, and C. Kreemer (2018), Harnessing the GPS data explosion for interdisciplinary science, <i>Eos</i>, 99, <a href="https://doi.org/10.1029/2018EO104623" target="_blank" rel="noopener">doi:10.1029/2018EO104623</a>. Station data citations are on NGL's station pages, such as <a href="https://geodesy.unr.edu/NGLStationPages/stations/UWEV.sta" target="_blank" rel="noopener">UWEV</a> and <a href="https://geodesy.unr.edu/NGLStationPages/stations/CRIM.sta" target="_blank" rel="noopener">CRIM</a>.</p>
+    <p class="note localonly">The USGS GPS server doesn't allow other web pages to read its files directly. When the page is opened through <code>serve.py</code> (http://localhost:8765/), the helper fetches GPS files from USGS for it. The page then tries USGS directly, then the optional relay below. Leave the relay blank unless you have one (free public relays now need an API key or have shut down).</p>
+    <label class="note localonly">GPS relay prefix (the USGS file address is appended, URL-encoded)<br><input type="text" id="proxy" style="width:min(520px,100%)"></label>
+  </details>
+</main>
+<div id="lightbox" class="hidden"><img alt=""></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<script>
+{
+// ---------- configuration ----------
+const FDSN = 'https://earthquake.usgs.gov/fdsnws/event/1/query';
+const HANS = 'https://volcanoes.usgs.gov/hans-public/api';
+const GPSBASE = 'https://earthquake.usgs.gov/monitoring/gps';
+const NET = 'Hawaii_ITRF2014';
+const FETCH_BOX = {minlatitude:18.5,maxlatitude:20.6,minlongitude:-156.4,maxlongitude:-154.5};
+
+const REGIONS = {
+  island:{name:'Island of Hawaiʻi',box:[18.5,20.6,-156.4,-154.5],view:[[18.85,-156.15],[20.35,-154.75]],swath:20,profiles:[
+    {name:'W–E across the island (Kona → Kīlauea → Puna)',a:[19.62,-156.05],b:[19.45,-154.85]},
+    {name:'N–S through Pāhala deep cluster',a:[19.55,-155.48],b:[19.0,-155.48]},
+    {name:'NW–SE Mauna Loa → Kīlauea south flank',a:[19.75,-155.85],b:[19.15,-155.10]}]},
+  kilauea:{name:'Kīlauea',box:[19.1,19.6,-155.55,-154.8],view:[[19.15,-155.5],[19.55,-154.85]],swath:6,profiles:[
+    {name:'NW–SE across summit caldera',a:[19.50,-155.38],b:[19.30,-155.18]},
+    {name:'Along East Rift Zone (summit → Puna)',a:[19.41,-155.30],b:[19.50,-154.82]},
+    {name:'Along Southwest Rift Zone',a:[19.43,-155.26],b:[19.22,-155.47]},
+    {name:'N–S across Koaʻe and south flank',a:[19.46,-155.22],b:[19.20,-155.22]}]},
+  maunaloa:{name:'Mauna Loa',box:[19.15,19.85,-155.95,-155.3],view:[[19.2,-155.9],[19.8,-155.35]],swath:8,profiles:[
+    {name:'Along Northeast Rift Zone',a:[19.42,-155.68],b:[19.66,-155.40]},
+    {name:'Along Southwest Rift Zone',a:[19.50,-155.58],b:[19.15,-155.80]},
+    {name:'E–W across Mokuʻāweoweo',a:[19.475,-155.78],b:[19.475,-155.44]},
+    {name:'N–S across summit',a:[19.70,-155.60],b:[19.25,-155.60]}]}
+};
+
+// GPS stations (lat, lon) from the USGS Hawaii_ITRF2014 network KML
+const STA = {"109Y":[19.4171,-155.2663],"77FL":[19.3987,-155.0328],AHUP:[19.3791,-155.2661],AINP:[19.3727,-155.458],ALAL:[19.3815,-155.5915],ALEP:[19.5412,-155.6441],ANIP:[19.3957,-155.5173],APNT:[19.2644,-155.202],BLBP:[19.3546,-155.7114],BYRL:[19.412,-155.2601],CALM:[19.4102,-155.2744],CALS:[19.407,-155.2689],CNPK:[19.3922,-155.3057],CRIM:[19.3953,-155.2738],DEVL:[19.3735,-155.2406],ELEP:[19.4503,-155.525],EPLA:[19.5295,-155.4503],ERZ3:[19.507,-154.8209],GOPM:[19.3223,-155.2224],HILR:[19.7174,-155.0495],HLNA:[19.2933,-155.3102],HOLE:[19.3149,-155.1285],HOVE:[19.1648,-155.749],JCUZ:[19.3841,-155.1016],JOKA:[19.4336,-155.0045],KAEP:[19.2809,-155.1214],KALR:[19.4059,-155.0661],KAMO:[19.3947,-155.122],KANE:[19.3818,-155.1534],KAON:[19.2779,-155.2824],KEAW:[19.285,-155.2303],KFAP:[19.4384,-155.4406],KHKU:[19.3167,-155.6366],KIND:[19.4605,-154.9502],KKAI:[19.0659,-155.799],KNNE:[19.2856,-155.6862],KOSM:[19.3633,-155.3165],KTPM:[19.3413,-155.1601],KUAH:[19.0512,-155.5765],KULE:[19.2487,-155.3233],MALU:[19.3677,-155.2007],MANE:[19.3391,-155.2733],MKAI:[19.3556,-155.1756],MKEA:[19.8014,-155.4564],MLCC:[19.5632,-155.491],MLES:[19.4643,-155.5525],MLPR:[19.4934,-155.3833],MLRD:[19.5556,-155.5334],MLSP:[19.4512,-155.5924],MMAU:[19.3739,-155.1781],MOKP:[19.4854,-155.5994],NANT:[19.4948,-154.9155],NPOC:[19.393,-155.1096],NUPM:[19.3847,-155.1753],OKIT:[19.3832,-155.1119],OUTL:[19.3869,-155.2808],OVRL:[19.4199,-155.2802],PAT2:[19.4304,-155.5717],PG2R:[19.3232,-155.1942],PHAN:[19.447,-155.6384],PIIK:[19.3223,-155.5641],PKMU:[19.5056,-155.5249],PMAU:[19.6772,-155.8177],PUHI:[19.3855,-155.2513],PUKA:[19.5064,-155.479],RADF:[19.584,-155.4314],SLPC:[19.4068,-155.6702],STEP:[19.5365,-155.5748],TOUO:[19.5043,-155.7028],UWEV:[19.4209,-155.2911],YEEP:[19.2621,-155.7462]};
+const BASELINES = [
+  {name:'Kīlauea caldera: UWEV–CRIM',a:'UWEV',b:'CRIM'},
+  {name:'Kīlauea caldera: OVRL–CRIM',a:'OVRL',b:'CRIM'},
+  {name:'Kīlauea caldera: UWEV–BYRL',a:'UWEV',b:'BYRL'},
+  {name:'Upper East Rift: PUHI–NUPM',a:'PUHI',b:'NUPM'},
+  {name:'Middle East Rift: NPOC–KAMO',a:'NPOC',b:'KAMO'},
+  {name:'Southwest Rift: CNPK–KOSM',a:'CNPK',b:'KOSM'},
+  {name:'Mauna Loa caldera: MOKP–MLSP',a:'MOKP',b:'MLSP'},
+  {name:'Mauna Loa summit: MLES–MLRD',a:'MLES',b:'MLRD'}];
+
+const CAMS = [
+  ['V1cam','West Halemaʻumaʻu, from the northwest rim'],
+  ['V2cam','East Halemaʻumaʻu, from the northeast rim'],
+  ['V3cam','South Halemaʻumaʻu, from the south rim'],
+  ['B1cam','Down-dropped block and Halemaʻumaʻu, east rim'],
+  ['KWcam','Halemaʻumaʻu and Kaluapele, west rim'],
+  ['F1cam','Thermal, Halemaʻumaʻu, west rim'],
+  ['K2cam','Kaluapele from Uēkahuna bluff'],
+  ['KPcam','Kīlauea summit from Mauna Loa Strip Road'],
+  ['HTcam','Thermal, Halemaʻumaʻu overlook vent'],
+  ['JTcam','Thermal HD, Halemaʻumaʻu overlook vent'],
+  ['MTcam','Thermal, Mokuʻāweoweo (Mauna Loa) from northwest rim'],
+  ['MLcam','Mauna Loa summit, Mokuʻāweoweo'],
+  ['MOcam','Mauna Loa summit area']];
+const TILTS = [
+  ['UWD-TILT-2day','UWD (summit, Uēkahuna) past 2 days'],
+  ['UWD-TILT-week','UWD past week'],
+  ['UWD-TILT-month','UWD past month'],
+  ['UWD-TILT-3month','UWD past 3 months'],
+  ['UWD-TILT-1year','UWD past year'],
+  ['POC-TILT-1week','POC (East Rift Zone) past week'],
+  ['POC-TILT-1year','POC past year']];
+const VOLCS = [['hi3','Kīlauea'],['hi6','Mauna Loa'],['hi2','Hualālai'],['hi5','Mauna Kea']];
+// Halemaʻumaʻu eruption episodes, start|end in HST, from HVO's eruption-information timeline
+// (V = new vents Sep 14–16 2026, I = intrusion Sep 30–Oct 1 2026; not fountaining episodes)
+const EPISODE_TABLE = `1|2024-12-23 02:20|2024-12-23 16:00
+2|2024-12-24 08:00|2024-12-25 11:00
+3|2024-12-26 08:00|2025-01-03 20:30
+4|2025-01-15 09:00|2025-01-18 10:10
+5|2025-01-22 14:30|2025-01-23 04:30
+6|2025-01-24 23:28|2025-01-25 12:36
+7|2025-01-27 18:41|2025-01-28 10:41
+8|2025-02-03 21:52|2025-02-04 19:23
+9|2025-02-11 10:16|2025-02-12 08:43
+10|2025-02-19 20:22|2025-02-20 09:18
+11|2025-02-25 18:26|2025-02-26 07:06
+12|2025-03-04 07:30|2025-03-05 10:37
+13|2025-03-11 02:36|2025-03-11 15:13
+14|2025-03-19 09:26|2025-03-20 13:49
+15|2025-03-25 12:04|2025-03-26 19:10
+16|2025-03-31 22:57|2025-04-02 12:04
+17|2025-04-07 22:15|2025-04-09 09:45
+18|2025-04-22 03:30|2025-04-22 13:28
+19|2025-05-01 21:28|2025-05-02 05:20
+20|2025-05-06 17:28|2025-05-06 21:28
+21|2025-05-11 12:45|2025-05-11 20:36
+22|2025-05-16 05:13|2025-05-16 15:29
+23|2025-05-25 16:15|2025-05-25 22:25
+24|2025-06-04 20:55|2025-06-05 04:28
+25|2025-06-11 11:57|2025-06-11 20:08
+26|2025-06-20 01:40|2025-06-20 10:25
+27|2025-06-29 09:05|2025-06-29 19:54
+28|2025-07-09 04:10|2025-07-09 13:20
+29|2025-07-20 05:15|2025-07-20 18:35
+30|2025-08-06 01:20|2025-08-06 12:55
+31|2025-08-22 14:04|2025-08-23 02:52
+32|2025-09-02 06:35|2025-09-02 20:01
+33|2025-09-19 03:11|2025-09-19 12:08
+34|2025-10-01 00:53|2025-10-01 07:03
+35|2025-10-17 20:05|2025-10-18 03:32
+36|2025-11-09 11:15|2025-11-09 16:16
+37|2025-11-25 14:30|2025-11-25 23:39
+38|2025-12-06 08:45|2025-12-06 20:52
+39|2025-12-23 20:10|2025-12-24 02:13
+40|2026-01-12 08:22|2026-01-12 18:04
+41|2026-01-24 11:10|2026-01-24 19:29
+42|2026-02-15 13:50|2026-02-15 23:38
+43|2026-03-10 09:17|2026-03-10 18:21
+44|2026-04-09 11:10|2026-04-09 19:41
+45|2026-04-23 01:34|2026-04-23 10:01
+46|2026-05-05 08:17|2026-05-05 17:22
+47|2026-05-14 15:27|2026-05-15 00:27
+48|2026-06-01 04:40|2026-06-01 13:37
+49|2026-06-14 09:36|2026-06-14 17:05
+50|2026-06-27 10:10|2026-06-27 17:10
+51|2026-07-15 08:30|2026-07-15 16:46
+52|2026-07-28 19:10|2026-07-29 02:36
+53|2026-08-12 15:45|2026-08-13 01:23
+54|2026-08-25 10:30|2026-08-25 19:33
+V|2026-09-14 20:36|2026-09-16 20:30
+I|2026-09-30 14:00|2026-10-01 04:00
+55|2026-10-17 03:19|2026-10-17 09:06
+56|2026-11-05 12:10|2026-11-05 18:01
+57|2026-11-23 00:15|2026-11-23 06:00
+58|2026-12-13 22:25|2026-12-14 04:23`;
+const hst = x => {const [d,t]=x.split(' ');const [Y,M,D]=d.split('-').map(Number);const [h,m]=t.split(':').map(Number);return Date.UTC(Y,M-1,D,h+10,m);};
+const EPISODES = EPISODE_TABLE.split('\n').map(l=>{const [n,a,b]=l.split('|');return {n,s:hst(a),e:hst(b),src:'HVO timeline'};});
+// GPS forecast calibration, from a hindcast over episodes 40–58 (excluding 55): for forecasts made 1–10 days
+// before each onset, actual onset minus the linear UWEV–CRIM "regain" estimate, in days (150 forecasts, 18 episodes; NGL daily GPS)
+const FC_OFFS = [-176.3, -20.1, -4.6, -4.2, -3.5, -2.5, -2.5, -2.4, -2.2, -1.5, -1.3, -1.2, -0.8, -0.5, -0.2, 0.1, 0.1, 0.3, 0.3, 0.5, 0.6, 0.6, 0.7, 0.9, 1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.2, 1.3, 1.3, 1.3, 1.3, 1.3, 1.3, 1.3, 1.3, 1.3, 1.4, 1.4, 1.6, 1.6, 1.6, 1.8, 1.9, 1.9, 1.9, 2.1, 2.1, 2.1, 2.2, 2.2, 2.3, 2.3, 2.3, 2.3, 2.3, 2.3, 2.4, 2.4, 2.4, 2.4, 2.4, 2.4, 2.4, 2.5, 2.5, 2.6, 2.6, 2.6, 2.6, 2.7, 2.7, 2.8, 2.8, 2.8, 2.9, 2.9, 2.9, 3.0, 3.1, 3.2, 3.2, 3.2, 3.3, 3.3, 3.3, 3.4, 3.4, 3.5, 3.5, 3.5, 3.6, 3.6, 3.7, 3.7, 3.8, 3.9, 3.9, 3.9, 3.9, 3.9, 3.9, 3.9, 4.0, 4.0, 4.0, 4.0, 4.0, 4.1, 4.1, 4.1, 4.1, 4.1, 4.2, 4.2, 4.2, 4.4, 4.5, 4.5, 4.5, 4.6, 4.9, 4.9, 5.0, 5.0, 5.1, 5.1, 5.2, 5.4, 5.5, 5.5, 5.6, 5.7, 5.7, 5.7, 5.9, 6.0, 6.1, 6.2, 6.2, 6.2, 6.3, 6.4, 6.8, 7.5, 8.1, 9.3];
+const q = (a,p) => a[Math.min(a.length-1,Math.max(0,Math.round(p*(a.length-1))))];
+const FC_CAL = {p10:q(FC_OFFS,.1),p50:q(FC_OFFS,.5),p90:q(FC_OFFS,.9)};
+// UWEV–CRIM level at each onset minus the level at the previous onset (mm), episodes 40–58 excl. 55: 10/50/90%
+const FC_OVER = {p10:-3.9,p50:5.2,p90:11.6};
+const CODE_COLORS = {GREEN:'#3fbf6f',YELLOW:'#f2c230',ORANGE:'#ff8c1a',RED:'#e0322b',UNASSIGNED:'#888'};
+
+// ---------- small helpers ----------
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store = {get(k,d){try{const v=localStorage.getItem('hvm.'+k);return v===null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('hvm.'+k,JSON.stringify(v))}catch(e){}}};
+const fmtT = ms => new Date(ms).toLocaleString(undefined,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'Pacific/Honolulu'}) + ' HST';
+const fmtAgo = ms => {const s=(Date.now()-ms)/1000; if(s<90)return Math.round(s)+' s ago'; if(s<5400)return Math.round(s/60)+' min ago'; if(s<172800)return Math.round(s/3600)+' h ago'; return Math.round(s/86400)+' d ago';};
+const VIR = ['#440154','#482878','#3e4989','#31688e','#26828e','#1f9e89','#35b779','#6ece58','#b5de2b','#fde725'];
+function viridis(f){f=Math.max(0,Math.min(1,f));const x=f*(VIR.length-1),i=Math.floor(x),j=Math.min(i+1,VIR.length-1),t=x-i;const a=hex(VIR[i]),b=hex(VIR[j]);return `rgb(${a.map((v,k)=>Math.round(v+(b[k]-v)*t)).join(',')})`;}
+function hex(h){return [1,3,5].map(i=>parseInt(h.slice(i,i+2),16));}
+const PLOT_BASE = {paper_bgcolor:'rgba(0,0,0,0)',plot_bgcolor:'#141518',font:{family:'IBM Plex Sans, sans-serif',color:'#d8d6d2',size:12},margin:{l:58,r:16,t:8,b:40},hovermode:'closest'};
+const AX = {gridcolor:'#2a2c30',zerolinecolor:'#3a3d42',linecolor:'#3a3d42'};
+const PCONF = {responsive:true,displaylogo:false,modeBarButtonsToRemove:['lasso2d','select2d']};
+const statusMsgs = {};
+function setStatus(k,v){statusMsgs[k]=v;$('status').innerHTML=Object.values(statusMsgs).map(esc).join('<br>');}
+async function getJSON(url){const r=await fetch(url,{cache:'no-store'});if(!r.ok)throw new Error(r.status+' '+r.statusText);return r.json();}
+
+// ---------- state ----------
+const S = {tab:'island',events:new Map(),fetched:{days:0,minmag:99},lastFull:0,lastQuake:0,custom:null,drawing:null,gps:{},kin:{},notices:[],vonas:[]};
+const minmagEl=$('minmag'), daysEl=$('days');
+minmagEl.value = store.get('minmag',0.5); daysEl.value = store.get('days',60);
+{const px=store.get('proxy','');$('proxy').value=/corsproxy\.io\/\?url=$/.test(px)?'':px;}
+$('proxy').addEventListener('change',()=>{store.set('proxy',$('proxy').value.trim());S.gps={};S.kin={};loadGPSView();});
+
+// ---------- tabs ----------
+function showTab(t){
+  S.tab=t; store.set('tab',t);
+  document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));
+  const seis = t in REGIONS;
+  $('seis').classList.toggle('hidden',!seis); $('overview').classList.toggle('hidden',t!=='overview'); $('forecast').classList.toggle('hidden',t!=='forecast'); $('geodesy').classList.toggle('hidden',t!=='geodesy'); $('updates').classList.toggle('hidden',t!=='updates');
+  if(seis){$('fcA').classList.toggle('hidden',t==='maunaloa');fillProfiles();setView();render();setTimeout(()=>map.invalidateSize(),50);}
+  if(FC)setTimeout(renderForecast,30);
+  if(t==='geodesy'){loadGPSView();loadTilt();}
+  if(t==='forecast'){if(FC)renderForecastTab();loadKinBaseline();}
+  if(t==='updates'){renderCams();renderNotices();renderSummary();}
+  if(t==='overview'){renderCams('ovcams',CAMS.slice(0,8));renderOverview();}
+  if(location.hash.slice(1)!==t) history.replaceState(null,'','#'+t);
+}
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)showTab(b.dataset.tab);});
+
+// ---------- map ----------
+const map = L.map('map',{preferCanvas:true,zoomSnap:0.25});
+const BASES = {
+  relief:L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Shaded_Relief/MapServer/tile/{z}/{y}/{x}',{maxZoom:13,attribution:'Esri'}),
+  imagery:L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:18,attribution:'Esri, Maxar'}),
+  topo:L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',{maxZoom:18,attribution:'Esri'}),
+  dark:L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{maxZoom:18,attribution:'© OpenStreetMap, © CARTO'})};
+let base = store.get('basemap','relief'); $('basemap').value=base; BASES[base].addTo(map);
+$('basemap').addEventListener('change',e=>{map.removeLayer(BASES[base]);base=e.target.value;BASES[base].addTo(map);store.set('basemap',base);});
+const quakeLayer = L.layerGroup().addTo(map), profLayer = L.layerGroup().addTo(map), staLayer = L.layerGroup().addTo(map);
+const canvasR = L.canvas({padding:0.3});
+for(const [k,[la,lo]] of Object.entries(STA)){
+  const m=L.marker([la,lo],{icon:L.divIcon({className:'',html:'<div style="width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-bottom:9px solid #ff5a1f;filter:drop-shadow(0 0 1px #000)"></div>',iconSize:[10,9],iconAnchor:[5,6]})});
+  m.bindTooltip(k); m.on('click',()=>{$('gpssta').value=k;store.set('gpssta',k);showTab('geodesy');});
+  staLayer.addLayer(m);
+}
+function setView(){map.fitBounds(REGIONS[S.tab].view);}
+map.on('click',e=>{
+  if(!S.drawing)return;
+  S.drawing.push([e.latlng.lat,e.latlng.lng]);
+  if(S.drawing.length===2){S.custom={name:'Custom profile',a:S.drawing[0],b:S.drawing[1]};S.drawing=null;$('drawbtn').classList.remove('on');map.getContainer().style.cursor='';fillProfiles('custom');render();}
+  else renderProfile();
+});
+$('drawbtn').addEventListener('click',()=>{S.drawing=S.drawing?null:[];$('drawbtn').classList.toggle('on',!!S.drawing);map.getContainer().style.cursor=S.drawing?'crosshair':'';$('mapsub').textContent=S.drawing?'Click the start point, then the end point of the profile.':'';});
+
+function fillProfiles(sel){
+  const R=REGIONS[S.tab], el=$('profile');
+  const opts=R.profiles.map((p,i)=>`<option value="${i}">${esc(p.name)}</option>`);
+  if(S.custom)opts.push('<option value="custom">Custom profile (drawn)</option>');
+  el.innerHTML=opts.join('');
+  const saved=sel ?? store.get('prof.'+S.tab,'0');
+  el.value = [...el.options].some(o=>o.value===saved)?saved:'0';
+  const sw=store.get('swath.'+S.tab,R.swath); $('swath').value=sw;
+}
+$('profile').addEventListener('change',e=>{store.set('prof.'+S.tab,e.target.value);render();});
+$('swath').addEventListener('change',e=>{store.set('swath.'+S.tab,+e.target.value);render();});
+function curProfile(){const v=$('profile').value;return v==='custom'&&S.custom?S.custom:REGIONS[S.tab].profiles[+v]||REGIONS[S.tab].profiles[0];}
+
+// projection onto a profile (local flat-earth, adequate for < ~200 km)
+function projector(p){
+  const [la0,lo0]=p.a,k=Math.cos(la0*Math.PI/180);
+  const xy=(la,lo)=>[(lo-lo0)*111.32*k,(la-la0)*110.574];
+  const [bx,by]=xy(...p.b),L=Math.hypot(bx,by),ux=bx/L,uy=by/L;
+  return {L,proj(la,lo){const [x,y]=xy(la,lo);return [x*ux+y*uy,-x*uy+y*ux];},
+    corner(s,t){const x=s*ux-t*uy,y=s*uy+t*ux;return [la0+y/110.574,lo0+x/(111.32*k)];}};
+}
+
+// ---------- earthquakes ----------
+function evFromFeature(f){const p=f.properties,g=f.geometry.coordinates;return {id:f.id,lon:g[0],lat:g[1],dep:g[2],mag:p.mag,t:p.time,place:p.place,url:p.url,mt:p.magType,type:p.type};}
+async function fetchQuakes(full){
+  const days=+daysEl.value, minmag=+minmagEl.value;
+  const start=new Date(Date.now()-(full?days:2)*86400e3).toISOString().slice(0,19);
+  const q=new URLSearchParams({format:'geojson',starttime:start,minmagnitude:String(full?minmag:Math.min(minmag,S.fetched.minmag)),orderby:'time',limit:'20000',...Object.fromEntries(Object.entries(FETCH_BOX).map(([k,v])=>[k,String(v)]))});
+  try{
+    setStatus('q','Earthquakes: updating…');
+    const d=await getJSON(FDSN+'?'+q);
+    if(full){S.events=new Map();S.fetched={days,minmag};S.lastFull=Date.now();}
+    else{const cut=Date.now()-2*86400e3;for(const [id,e] of S.events)if(e.t>=cut)S.events.delete(id);}
+    for(const f of d.features){const e=evFromFeature(f);if(e.mag!=null)S.events.set(e.id,e);}
+    S.lastQuake=Date.now();
+    setStatus('q',`Earthquakes: ${S.events.size} in catalog, updated ${new Date().toLocaleTimeString()}`+(d.features.length>=20000?' (hit 20,000 limit)':''));
+    render(); renderSummary(); if(S.tab==='overview')renderOverview();
+  }catch(err){setStatus('q','Earthquakes: fetch failed ('+err.message+'), will retry');}
+}
+function needFull(){return +daysEl.value>S.fetched.days||+minmagEl.value<S.fetched.minmag;}
+minmagEl.addEventListener('change',()=>{store.set('minmag',+minmagEl.value);needFull()?fetchQuakes(true):(render(),renderSummary());});
+daysEl.addEventListener('change',()=>{store.set('days',+daysEl.value);needFull()?fetchQuakes(true):(render(),renderSummary());});
+
+function regionEvents(key){
+  const [a,b,c,d]=REGIONS[key].box,mm=+minmagEl.value,t0=Date.now()-(+daysEl.value)*86400e3;
+  return [...S.events.values()].filter(e=>e.lat>=a&&e.lat<=b&&e.lon>=c&&e.lon<=d&&e.mag>=mm&&e.t>=t0).sort((x,y)=>x.t-y.t);
+}
+
+function render(){
+  if(!(S.tab in REGIONS))return;
+  const ev=regionEvents(S.tab), R=REGIONS[S.tab];
+  const now=Date.now(), t0=now-(+daysEl.value)*86400e3, day=now-86400e3;
+  // stats
+  const last24=ev.filter(e=>e.t>=day), big=ev.reduce((m,e)=>!m||e.mag>m.mag?e:m,null);
+  const rate=ev.length/(+daysEl.value);
+  $('stats').innerHTML=[
+    [ev.length.toLocaleString(),`events M≥${(+minmagEl.value).toFixed(1)}, last ${+daysEl.value} days`],
+    [last24.length,'in the last 24 h'],
+    [rate.toFixed(1),'average per day'],
+    [big?('M'+big.mag.toFixed(1)):'–',big?('largest, '+fmtT(big.t)):'largest'],
+    [ev.length?Math.round(ev.filter(e=>e.dep<5).length/ev.length*100)+'%':'–','shallower than 5 km']
+  ].map(([v,k])=>`<div class="stat"><div class="v">${esc(v)}</div><div class="k">${esc(k)}</div></div>`).join('');
+  $('maptitle').textContent=`${R.name} seismicity`;
+  // map markers
+  quakeLayer.clearLayers();
+  for(const e of ev){
+    const f=(e.t-t0)/(now-t0), r=Math.max(2,2+2.3*e.mag);
+    const c=L.circleMarker([e.lat,e.lon],{renderer:canvasR,radius:r,fillColor:viridis(f),fillOpacity:.8,color:e.t>=day?'#fff':'#000',weight:e.t>=day?1.5:.4});
+    c.bindTooltip(`M${e.mag.toFixed(1)} ${esc(e.mt)} · ${e.dep.toFixed(1)} km<br>${esc(fmtT(e.t))}<br>${esc(e.place)}`);
+    c.on('click',()=>{if(!S.drawing&&/^https:\/\//.test(e.url))window.open(e.url,'_blank','noopener');});
+    quakeLayer.addLayer(c);
+  }
+  renderProfile(ev);
+  renderHistory(ev,t0,now);
+}
+
+function renderProfile(ev){
+  ev = ev || regionEvents(S.tab);
+  profLayer.clearLayers();
+  if(S.drawing&&S.drawing.length===1){L.circleMarker(S.drawing[0],{radius:6,color:'#ff5a1f'}).addTo(profLayer);return;}
+  const p=curProfile(), w=+$('swath').value, P=projector(p);
+  const poly=[P.corner(0,-w/2),P.corner(P.L,-w/2),P.corner(P.L,w/2),P.corner(0,w/2)];
+  L.polygon(poly,{color:'#ff5a1f',weight:1,fillOpacity:.06,dashArray:'4 4',interactive:false}).addTo(profLayer);
+  L.polyline([p.a,p.b],{color:'#ff5a1f',weight:2.5,interactive:false}).addTo(profLayer);
+  L.marker(p.a,{icon:L.divIcon({className:'lbl',html:'A',iconSize:[14,14],iconAnchor:[16,8]}),interactive:false}).addTo(profLayer);
+  L.marker(p.b,{icon:L.divIcon({className:'lbl',html:'B',iconSize:[14,14],iconAnchor:[-4,8]}),interactive:false}).addTo(profLayer);
+  const sel=[];
+  for(const e of ev){const [s,t]=P.proj(e.lat,e.lon);if(s>=0&&s<=P.L&&Math.abs(t)<=w/2)sel.push({...e,s});}
+  $('xtitle').textContent='Cross section: '+p.name;
+  $('xsub').textContent=`A→B ${P.L.toFixed(1)} km, swath ${w} km wide, ${sel.length} events. Depth below sea level (km), colour = time, size = magnitude.`;
+  const tmin=Date.now()-(+daysEl.value)*86400e3,tmax=Date.now();
+  const ticks=[0,.25,.5,.75,1].map(f=>tmin+f*(tmax-tmin));
+  Plotly.react('xsec',[{type:'scattergl',mode:'markers',x:sel.map(e=>e.s),y:sel.map(e=>e.dep),
+    text:sel.map(e=>`M${e.mag.toFixed(1)} · ${e.dep.toFixed(1)} km<br>${fmtT(e.t)}<br>${esc(e.place)}`),hoverinfo:'text',
+    marker:{size:sel.map(e=>Math.max(3,3+2.6*e.mag)),color:sel.map(e=>e.t),cmin:tmin,cmax:tmax,colorscale:'Viridis',opacity:.85,line:{width:.4,color:'#000'},
+      colorbar:{thickness:10,len:.6,tickvals:ticks,ticktext:ticks.map(t=>new Date(t).toLocaleDateString(undefined,{month:'short',day:'numeric'})),tickfont:{size:11}}}}],
+    {...PLOT_BASE,xaxis:{...AX,title:'Distance along profile A→B (km)',range:[0,P.L]},yaxis:{...AX,title:'Depth (km)',autorange:'reversed'},
+     annotations:[{x:0,y:1.02,xref:'x',yref:'paper',text:'A',showarrow:false,font:{color:'#ff5a1f',size:14}},{x:P.L,y:1.02,xref:'x',yref:'paper',text:'B',showarrow:false,font:{color:'#ff5a1f',size:14}}],margin:{...PLOT_BASE.margin,t:22}},PCONF);
+}
+
+function renderHistory(ev,t0,now){
+  const DAY=86400e3, d0=Math.floor(t0/DAY)*DAY, nd=Math.ceil((now-d0)/DAY);
+  const counts=new Array(nd).fill(0); ev.forEach(e=>{const i=Math.floor((e.t-d0)/DAY);if(i>=0&&i<nd)counts[i]++;});
+  let cm=0; const cmom=ev.map(e=>(cm+=Math.pow(10,1.5*e.mag+9.1)));
+  const xs=ev.map(e=>new Date(e.t));
+  const hov=ev.map(e=>`M${e.mag.toFixed(1)} ${e.mt} · ${e.dep.toFixed(1)} km<br>${fmtT(e.t)}<br>${esc(e.place)}`);
+  const traces=[
+    {type:'scattergl',mode:'markers',x:xs,y:ev.map(e=>e.mag),text:hov,hoverinfo:'text',yaxis:'y',
+     marker:{size:5,color:ev.map(e=>e.dep),colorscale:'Turbo',reversescale:true,cmin:0,cmax:40,colorbar:{title:{text:'Depth km',side:'right'},thickness:10,len:.25,y:.875,tickfont:{size:10}}},name:'Events'},
+    {type:'bar',x:counts.map((_,i)=>new Date(d0+i*DAY+DAY/2)),y:counts,yaxis:'y2',marker:{color:'#ff5a1f'},hovertemplate:'%{x|%b %d}: %{y} events<extra></extra>',name:'Daily'},
+    {type:'scatter',mode:'lines',x:xs,y:ev.map((_,i)=>i+1),yaxis:'y3',line:{color:'#d8d6d2',width:1.6,shape:'hv'},hovertemplate:'%{y} events<extra></extra>',name:'Cum. count'},
+    {type:'scatter',mode:'lines',x:xs,y:cmom,yaxis:'y4',line:{color:'#f2c230',width:1.6,shape:'hv'},hovertemplate:'%{y:.3e} N·m<extra></extra>',name:'Cum. moment'}];
+  const dom=[[.76,1],[.52,.73],[.27,.49],[0,.24]];
+  Plotly.react('thist',traces,{...PLOT_BASE,showlegend:false,bargap:.1,margin:{l:64,r:16,t:8,b:30},
+    shapes:epShapes(),xaxis:{...AX,type:'date',range:[new Date(t0),new Date(now)],anchor:'y4'},
+    yaxis:{...AX,domain:dom[0],title:'Magnitude'},yaxis2:{...AX,domain:dom[1],title:'Events / day'},
+    yaxis3:{...AX,domain:dom[2],title:'Cumulative'},yaxis4:{...AX,domain:dom[3],title:'Σ M₀ (N·m)',exponentformat:'e'}},PCONF);
+}
+
+// ---------- alert levels ----------
+async function loadAlerts(){
+  try{
+    const d=await getJSON(HANS+'/volcano/getMonitoredVolcanoes');
+    S.alerts=d.filter(v=>v.obs_abbr==='hvo');
+    $('badges').innerHTML=VOLCS.map(([cd,nm])=>{const v=S.alerts.find(x=>x.volcano_cd===cd);if(!v)return '';
+      const col=CODE_COLORS[v.color_code]||'#888';
+      return `<span class="badge" title="Last notice ${esc(v.sent_utc)} UTC"><b>${esc(nm)}</b> ${esc(v.alert_level)} <span class="cc" style="background:${col}"></span> ${esc(v.color_code)}</span>`;}).join('');
+  }catch(e){$('badges').innerHTML='<span class="note">Alert levels unavailable</span>';}
+}
+
+// ---------- notices ----------
+async function loadNotices(){
+  try{
+    const [rec,von]=await Promise.all([getJSON(HANS+'/notice/recent/hvo/7'),getJSON(HANS+'/notice/getVonasWithinLastYear').catch(()=>[])]);
+    S.notices=rec.sort((a,b)=>b.sent_unixtime-a.sent_unixtime);
+    S.vonaAll=von.filter(v=>v.obs_abbr==='hvo');S.vonas=[...S.vonaAll].sort((a,b)=>b.sent_unixtime-a.sent_unixtime).slice(0,10);
+    setStatus('n','Notices: updated '+new Date().toLocaleTimeString());
+    if(S.tab==='updates'){renderNotices();renderSummary();}
+    computeForecast();
+  }catch(e){setStatus('n','Notices: fetch failed ('+e.message+')');}
+}
+const volName = cds => (cds||'').split(',').map(c=>(VOLCS.find(v=>v[0]===c)||[0,c])[1]).filter(Boolean).join(', ');
+function renderNotices(){
+  const ids=new Set(S.notices.map(n=>n.notice_identifier));
+  const vonaOnly=S.vonas.filter(v=>!ids.has(v.notice_identifier));
+  const items=[...S.notices.map(n=>({id:n.notice_identifier,cd:n.notice_type_cd,title:n.notice_type_title,v:volName(n.volcano_cds_csv),t:n.sent_unixtime*1000,url:n.notice_url})),
+    ...vonaOnly.map(v=>({id:v.notice_identifier,cd:'VV',title:'VONA (older)',v:v.volcano_name,t:v.sent_unixtime*1000,url:v.vona_url,syn:v.synopsis_complete}))];
+  $('notices').innerHTML=items.length?items.map(n=>`<details class="notice" data-id="${esc(n.id)}"${n.syn?` data-syn="${esc(n.syn)}"`:''}><summary><span class="tag ${esc(n.cd)}">${esc(n.cd)}</span><span class="t">${esc(n.title)}${n.v?' · '+esc(n.v):''}</span><span class="d">${esc(fmtT(n.t))} (${esc(fmtAgo(n.t))})</span></summary><div class="body">Loading…</div>${/^https:\/\//.test(n.url)?`<a href="${esc(n.url)}" target="_blank" rel="noopener">Full notice at USGS</a>`:''}</details>`).join(''):'<p class="note">No notices loaded yet.</p>';
+}
+const noticeCache={};
+async function noticeText(id){
+  if(noticeCache[id])return noticeCache[id];
+  const d=await getJSON(HANS+'/notice/getNoticeFormatted/'+encodeURIComponent(id)+'/json');
+  const parts=(d.sections||[]).map(s=>{
+    const doc=new DOMParser().parseFromString(s.summary||s.synopsis||'','text/html');
+    const ps=[...doc.body.querySelectorAll('p,li')].map(p=>p.textContent.trim()).filter(Boolean);
+    return (s.volcano_cd?(volName(s.volcano_cd)+(s.alert_level?` (${s.alert_level}/${s.color_code})`:'')+'\n'):'')+(ps.length?ps.join('\n\n'):doc.body.textContent.trim());
+  });
+  return noticeCache[id]=parts.join('\n\n———\n\n')||'(No summary text in this notice.)';
+}
+$('notices').addEventListener('toggle',async e=>{
+  const el=e.target; if(!el.open||el.dataset.loaded)return; el.dataset.loaded=1;
+  const body=el.querySelector('.body');
+  try{body.textContent=await noticeText(el.dataset.id);}catch(err){body.textContent=el.dataset.syn||('Could not load the notice text ('+err.message+').');}
+},true);
+
+// ---------- webcams ----------
+function camURL(c){return `https://volcanoes.usgs.gov/observatories/hvo/cams/${c}/images/M.jpg?t=${Math.floor(Date.now()/60000)}`;}
+function renderCams(hostId='cams',list=CAMS){
+  const host=$(hostId);
+  if(!host.children.length){
+    host.innerHTML=list.map(([c,d])=>`<div class="cam" data-cam="${c}"><img alt="${esc(c+': '+d)}" loading="lazy"><div class="err hidden">Camera not responding. It may be offline or retired.</div><div class="cap"><b>${c}</b><span>${esc(d)}</span></div></div>`).join('');
+    host.querySelectorAll('.cam').forEach(div=>{const img=div.querySelector('img');
+      img.addEventListener('error',()=>{img.classList.add('hidden');div.querySelector('.err').classList.remove('hidden');});
+      img.addEventListener('load',()=>{img.classList.remove('hidden');div.querySelector('.err').classList.add('hidden');});
+      img.addEventListener('click',()=>openLight(img.src));});
+  }
+  host.querySelectorAll('.cam').forEach(div=>{div.querySelector('img').src=camURL(div.dataset.cam);});
+}
+function openLight(src){const lb=$('lightbox');lb.querySelector('img').src=src;lb.classList.remove('hidden');}
+$('lightbox').addEventListener('click',()=>$('lightbox').classList.add('hidden'));
+document.addEventListener('keydown',e=>{if(e.key==='Escape')$('lightbox').classList.add('hidden');});
+
+// ---------- tilt ----------
+function loadTilt(){
+  const host=$('tilt'), stamp=Math.floor(Date.now()/600000);
+  if(!host.children.length){
+    host.innerHTML=TILTS.map(([f,d])=>`<figure data-f="${f}"><img alt="${esc(d)}"><figcaption>${esc(d)}</figcaption></figure>`).join('');
+    host.querySelectorAll('figure').forEach(fg=>{const img=fg.querySelector('img');
+      img.addEventListener('error',()=>{fg.querySelector('figcaption').textContent=fg.querySelector('figcaption').textContent.replace(/ \(.*$/,'')+' (plot not available right now)';});
+      img.addEventListener('click',()=>openLight(img.src));});
+  }
+  host.querySelectorAll('figure').forEach(fg=>{fg.querySelector('img').src=`https://volcanoes.usgs.gov/vsc/captures/kilauea/${fg.dataset.f}.png?t=${stamp}`;});
+}
+
+// ---------- GPS ----------
+const NGLBASE='https://geodesy.unr.edu/gps_timeseries';
+// On your own computer serve.py relays GPS files. On a website they are copies in data/gps/, refreshed by a scheduled job (scripts/fetch_gps.py).
+const HOSTED=/^https?:$/.test(location.protocol)&&!/^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+async function fetchCopy(path){
+  const m=path.match(/^IGS20\/(tenv3|rapids)\/IGS20\/(\w+)\.tenv3$/); if(!m)throw new Error('not available on this site');
+  const r=await fetch(`data/gps/${m[1]==='rapids'?'rapid':'final'}/${m[2]}.tenv3`,{cache:'no-cache'});
+  if(r.status===404)throw new Error('the Nevada Geodetic Laboratory has no daily data for '+m[2]);
+  if(!r.ok)throw new Error('GPS copy answered '+r.status);
+  return {text:await r.text(),via:'site copy'};
+}
+function setupHosted(){
+  if(!HOSTED)return;
+  document.querySelectorAll('option.localonly').forEach(e=>e.remove());
+  document.querySelectorAll('.localonly').forEach(e=>e.classList.add('hidden'));
+  document.querySelectorAll('.hostedonly').forEach(e=>e.classList.remove('hidden'));
+  getJSON('data/gps/status.json').then(s=>{$('gpscopied').textContent=`Last checked ${fmtT(Date.parse(s.checked))}.`;}).catch(()=>{});
+}
+async function fetchText(path,src='usgs'){
+  if(HOSTED)return fetchCopy(path);
+  const direct=src==='ngl'?`${NGLBASE}/${path}`:`${GPSBASE}/${path}`, tries=[], errs=[], name=src==='ngl'?'NGL':'USGS';
+  const viaHelper=/^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+  if(viaHelper)tries.push([(src==='ngl'?'ngl/':'gps/')+path,'local helper']);
+  tries.push([direct,name]);
+  const px=$('proxy').value.trim(); if(px)tries.push([px+encodeURIComponent(direct),'relay']);
+  let last;
+  for(const [u,via] of tries){
+    try{const r=await fetch(u,{cache:'no-store'});const t=await r.text();
+      if(!r.ok)throw new Error(`answered ${r.status}${via==='local helper'?': '+t.replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim().slice(0,160):''}`);
+      if(/^\s*[<{]/.test(t))throw new Error('sent a web page instead of data');S.gpsOK=via;return {text:t,via};}
+    catch(e){errs.push(`${via}: ${e.message==='Failed to fetch'||e.message==='Load failed'?(via!=='local helper'?`blocked by the browser (${via} does not allow other pages to read its GPS files)`:'not reachable; is serve.py still running?'):e.message}`);}
+  }
+  S.gpsOK=false; if(!viaHelper)showGPSHelp();
+  throw new Error(viaHelper?errs.join('; '):`this page is open at ${location.protocol==='file:'?'a file on disk':location.origin}, not through serve.py at http://localhost:8765/ (see the yellow note at the top)`);
+}
+// Daily positions from the Nevada Geodetic Laboratory (IGS20): final series (long history, ~2 weeks behind)
+// joined to the rapid series (last ~2 months, ~1–2 days behind), the rapid one shifted by its median offset over the overlap.
+function parseTenv3(text){
+  const M0=Date.UTC(1858,10,17);
+  return text.trim().split('\n').slice(1).map(l=>l.trim().split(/\s+/)).filter(r=>r.length>=16&&!isNaN(+r[3])).map(r=>({t:M0+(+r[3])*86400e3+43200e3,
+    e:(+r[7]+ +r[8])*1000,n:(+r[9]+ +r[10])*1000,u:(+r[11]+ +r[12])*1000,se:+r[14]*1000,sn:+r[15]*1000,su:+r[16]*1000}));
+}
+async function getDaily(sta){
+  const c=S.gps[sta]; if(c&&Date.now()-c.at<3600e3)return c;
+  try{
+    const [F,R]=await Promise.all([fetchText(`IGS20/tenv3/IGS20/${sta}.tenv3`,'ngl'),fetchText(`IGS20/rapids/IGS20/${sta}.tenv3`,'ngl').catch(()=>null)]);
+    let rows=parseTenv3(F.text);
+    if(R){const rr=parseTenv3(R.text),fm=new Map(rows.map(r=>[r.t,r]));
+      const med=a=>{a=[...a].sort((x,y)=>x-y);return a.length?a[Math.floor(a.length/2)]:0;};
+      const ov=rr.filter(r=>fm.has(r.t)),off={};['e','n','u'].forEach(k=>off[k]=med(ov.map(r=>fm.get(r.t)[k]-r[k])));
+      const lastF=rows.length?rows[rows.length-1].t:0;
+      rows=rows.concat(rr.filter(r=>r.t>lastF).map(r=>({...r,e:r.e+off.e,n:r.n+off.n,u:r.u+off.u,rapid:true})));}
+    if(!rows.length)throw new Error('NGL has no data for '+sta);
+    return S.gps[sta]={rows,via:'Nevada Geodetic Laboratory'+(F.via==='local helper'?' via local helper':''),at:Date.now()};
+  }catch(err){
+    try{return await getDailyUSGS(sta);}catch(e2){throw new Error(err.message);}
+  }
+}
+// fallback: USGS daily .rneu: YYYYMMDD decyr north east up (mm) type sigN sigE sigU corr
+async function getDailyUSGS(sta){
+  const s=sta.toLowerCase(),{text,via}=await fetchText(`data/networks/${NET}/${s}/itrf2014/${s}.rneu`);
+  const rows=text.trim().split('\n').map(l=>l.trim().split(/\s+/)).filter(r=>r.length>=5&&/^\d{8}$/.test(r[0])).map(r=>({t:Date.UTC(+r[0].slice(0,4),+r[0].slice(4,6)-1,+r[0].slice(6,8),12),n:+r[2],e:+r[3],u:+r[4],sn:+r[6],se:+r[7],su:+r[8],typ:r[5]}));
+  return S.gps[sta]={rows,via,at:Date.now()};
+}
+// kinematic: Datetime-UTC, J2000, North, East, Up (m, relative)
+async function getKin(sta){
+  const c=S.kin[sta]; if(c&&Date.now()-c.at<1800e3)return c;
+  const s=sta.toLowerCase(),{text,via}=await fetchText(`${NET}/${s}/kinematic/data`);
+  const rows=text.trim().split('\n').slice(1).map(l=>l.split(',').map(x=>x.trim())).filter(r=>r.length>=5).map(r=>{const [d,t]=r[0].split(' ');const [Y,M,D]=d.split('/');const [h,m,sec]=t.split(':');return {t:Date.UTC(+Y,M-1,+D,+h,+m,+sec),n:r[2]*1000,e:r[3]*1000,u:r[4]*1000};});
+  return S.kin[sta]={rows,via,at:Date.now()};
+}
+function linFit(rows,key){const n=rows.length;if(n<10)return null;let sx=0,sy=0,sxx=0,sxy=0;const t0=rows[0].t;for(const r of rows){const x=(r.t-t0)/3.15576e10;sx+=x;sy+=r[key];sxx+=x*x;sxy+=x*r[key];}const b=(n*sxy-sx*sy)/(n*sxx-sx*sx);return {b,a:(sy-b*sx)/n,t0};}
+
+function showGPSHelp(){$('gpshelp').classList.remove('hidden');}
+function fillGPSPickers(){
+  const opts=Object.keys(STA).sort().map(k=>`<option>${k}</option>`).join('');
+  $('gpssta').innerHTML=opts;$('blA').innerHTML=opts;$('blB').innerHTML=opts;
+  $('gpssta').value=store.get('gpssta','UWEV');
+  $('blpreset').innerHTML=BASELINES.map((b,i)=>`<option value="${i}">${esc(b.name)}</option>`).join('')+'<option value="x">Custom pair</option>';
+  const bl=store.get('bl',{p:'0',a:'UWEV',b:'CRIM'});$('blpreset').value=bl.p;$('blA').value=bl.a;$('blB').value=bl.b;
+  $('gpssol').value=store.get('gpssol','daily');$('gpswin').value=store.get('gpswin','90');
+}
+['gpssta','gpssol','gpswin','gpsdetrend'].forEach(id=>$(id).addEventListener('change',e=>{store.set(id,e.target.type==='checkbox'?e.target.checked:e.target.value);loadGPSView();}));
+$('blpreset').addEventListener('change',e=>{const b=BASELINES[+e.target.value];if(b){$('blA').value=b.a;$('blB').value=b.b;}saveBL();loadBaseline();});
+['blA','blB'].forEach(id=>$(id).addEventListener('change',()=>{$('blpreset').value='x';saveBL();loadBaseline();}));
+function saveBL(){store.set('bl',{p:$('blpreset').value,a:$('blA').value,b:$('blB').value});}
+
+async function loadGPSView(){
+  if(S.tab!=='geodesy')return;
+  loadStation(); loadBaseline();
+}
+async function loadStation(){
+  const sta=$('gpssta').value, sol=$('gpssol').value, win=+$('gpswin').value;
+  $('gpstitle').textContent=`GPS ${sta}: east, north, up`;
+  $('gpssub').textContent='Loading…';
+  try{
+    const D=sol==='kin'?await getKin(sta):await getDaily(sta);
+    let rows=D.rows; const tEnd=rows.length?rows[rows.length-1].t:Date.now();
+    if(sol==='daily')rows=rows.filter(r=>r.t>=Date.now()-win*86400e3);
+    const comps=[['e','East'],['n','North'],['u','Up']];
+    const det=$('gpsdetrend').checked&&sol==='daily';
+    const fits={};if(det){const all=D.rows.filter(r=>r.t>=Date.now()-730*86400e3);comps.forEach(([k])=>fits[k]=linFit(all,k));}
+    const val=(r,k)=>{let v=r[k];if(fits[k])v-=fits[k].a+fits[k].b*(r.t-fits[k].t0)/3.15576e10;return v;};
+    const ref={};comps.forEach(([k])=>ref[k]=rows.length?val(rows[0],k):0);
+    const doms=[[.68,1],[.34,.64],[0,.30]];
+    const traces=comps.map(([k,nm],i)=>({type:sol==='kin'?'scattergl':'scatter',mode:'markers',x:rows.map(r=>new Date(r.t)),y:rows.map(r=>val(r,k)-ref[k]),yaxis:i?'y'+(i+1):'y',name:nm,
+      marker:{size:sol==='kin'?2:4,color:['#5ec962','#3b9ddd','#ff5a1f'][i]},
+      error_y:sol==='daily'&&rows.length<400?{type:'data',array:rows.map(r=>r['s'+k]),visible:true,thickness:.6,width:0,color:'#666'}:undefined,
+      hovertemplate:`${nm}: %{y:.1f} mm<br>%{x|%Y-%m-%d %H:%M} UTC<extra></extra>`}));
+    const lay={...PLOT_BASE,showlegend:false,shapes:epShapes(),margin:{l:60,r:12,t:6,b:30},xaxis:{...AX,type:'date',anchor:'y3',range:sol==='daily'?[new Date(Date.now()-win*86400e3),new Date()]:undefined}};
+    comps.forEach(([k,nm],i)=>lay[i?'yaxis'+(i+1):'yaxis']={...AX,domain:doms[i],title:nm+' (mm)'});
+    Plotly.react('gpsplot',traces,lay,PCONF);
+    const last=rows[rows.length-1], first=rows[0];
+    const chg=last&&first?comps.map(([k,nm])=>`${nm} ${(val(last,k)-val(first,k)>=0?'+':'')}${(val(last,k)-val(first,k)).toFixed(0)} mm`).join(', '):'';
+    $('gpssub').textContent=`${sol==='kin'?'5-minute kinematic positions (relative, mm)':'Daily positions (NGL, IGS20; the last ~2 weeks are rapid solutions), relative to the first day shown'+(det?', 2-year linear trend removed':'')}. Latest solution ${new Date(tEnd).toISOString().slice(0,16).replace('T',' ')} UTC. Change over window: ${chg}. Source: ${D.via}. Orange bands: Kīlauea fountaining episodes.`;
+  }catch(e){
+    Plotly.purge('gpsplot');
+    $('gpssub').textContent=sol==='kin'?`No 5-minute kinematic solution could be loaded for ${sta} (only some stations have one, or the source was unreachable: ${e.message}).`:`Could not load GPS for ${sta}. ${e.message}.`;
+  }
+}
+// baseline length change: project differential displacement onto the A→B unit vector
+async function loadBaseline(){
+  const a=$('blA').value,b=$('blB').value,win=+$('gpswin').value;
+  $('blsub').textContent='Loading…';
+  if(a===b){$('blsub').textContent='Pick two different stations.';Plotly.purge('blplot');return;}
+  try{
+    const [A,B]=await Promise.all([getDaily(a),getDaily(b)]);
+    const P=projector({a:STA[a],b:STA[b]});
+    const k=Math.cos(STA[a][0]*Math.PI/180),dx=(STA[b][1]-STA[a][1])*111.32*k,dy=(STA[b][0]-STA[a][0])*110.574,Lk=Math.hypot(dx,dy),ux=dx/Lk,uy=dy/Lk;
+    const mb=new Map(B.rows.map(r=>[r.t,r]));
+    const t0=Date.now()-win*86400e3;
+    const pts=A.rows.filter(r=>r.t>=t0&&mb.has(r.t)).map(r=>{const s=mb.get(r.t);return {t:r.t,d:(s.e-r.e)*ux+(s.n-r.n)*uy};});
+    if(!pts.length)throw new Error('no overlapping days');
+    const d0=pts[0].d;
+    Plotly.react('blplot',[{type:'scatter',mode:'markers',x:pts.map(p=>new Date(p.t)),y:pts.map(p=>p.d-d0),marker:{size:4,color:'#f2c230'},hovertemplate:'%{y:.1f} mm<br>%{x|%Y-%m-%d}<extra></extra>'}],
+      {...PLOT_BASE,margin:{l:60,r:12,t:6,b:30},shapes:epShapes().concat(FC&&FC.win&&((a==='UWEV'&&b==='CRIM')||(a==='CRIM'&&b==='UWEV'))?[{type:'rect',xref:'x',yref:'paper',x0:new Date(FC.win[0]),x1:new Date(FC.win[2]),y0:0,y1:1,fillcolor:'rgba(242,194,48,.15)',line:{width:1,color:'rgba(242,194,48,.6)',dash:'dot'}}]:[]),
+       xaxis:{...AX,type:'date',range:[new Date(t0),new Date(Math.max(Date.now(),FC&&FC.win&&(a+b==='UWEVCRIM'||a+b==='CRIMUWEV')?FC.win[2]+86400e3:0))]},yaxis:{...AX,title:'Length change (mm)'}},PCONF);
+    const last=pts[pts.length-1], wk=pts.filter(p=>p.t>=last.t-7*86400e3)[0];
+    $('blsub').textContent=`${a}–${b}: ${P.L.toFixed(2)} km horizontal baseline. Change over window ${(last.d-d0>=0?'+':'')}${(last.d-d0).toFixed(0)} mm; last 7 days ${(last.d-wk.d>=0?'+':'')}${(last.d-wk.d).toFixed(0)} mm. Positive = extension. Orange bands: fountaining episodes`+(FC&&FC.win&&(a+b==='UWEVCRIM'||a+b==='CRIMUWEV')?'; dotted yellow band: experimental GPS window for the next episode.':'.');
+  }catch(e){Plotly.purge('blplot');$('blsub').textContent=`Could not compute ${a}–${b}: ${e.message}.`;}
+}
+
+// ---------- eruption episodes & forecast ----------
+// Episodes after the static table are taken from HVO VONAs as they arrive (start/end = VONA send time, provisional)
+function allEpisodes(){
+  const eps=EPISODES.map(e=>({...e}));
+  const known=new Set(eps.map(e=>e.n));
+  const live={};
+  for(const v of [...(S.vonaAll||[])].sort((a,b)=>a.sent_unixtime-b.sent_unixtime)){
+    const txt=v.synopsis_complete||''; if(/precursory/i.test(txt))continue;
+    const m=txt.match(/episode\s+(\d+)/i); if(!m||known.has(m[1]))continue;
+    const n=m[1], t=v.sent_unixtime*1000;
+    if(/\b(began|started|begun)\b/i.test(txt)&&!live[n])live[n]={n,s:t,e:null,src:'VONA (provisional)'};
+    if(/\bended\b/i.test(txt)){live[n]=live[n]||{n,s:t-6*3600e3,src:'VONA (provisional)'};if(!live[n].e)live[n].e=t;}
+  }
+  return eps.concat(Object.values(live)).sort((a,b)=>a.s-b.s);
+}
+function epShapes(){
+  return allEpisodes().map(e=>({type:'rect',xref:'x',yref:'paper',x0:new Date(e.s),x1:new Date(e.e||Date.now()),y0:0,y1:1,
+    fillcolor:/^\d+$/.test(e.n)?'rgba(255,90,31,.35)':'rgba(200,200,200,.18)',line:{width:/^\d+$/.test(e.n)?1:0,color:'rgba(255,90,31,.6)'},layer:'below'}));
+}
+let FC=null;
+async function computeForecast(){
+  const eps=allEpisodes().filter(e=>/^\d+$/.test(e.n)), last=eps[eps.length-1], prev=eps[eps.length-2];
+  const f={last,prev,ongoing:!last.e};
+  // HVO's own forecast sentence, from the newest Daily Update or Status Report
+  const du=(S.notices||[]).find(n=>/^(DU|SR)$/.test(n.notice_type_cd)&&/hi3/.test(n.volcano_cds_csv||''));
+  if(du){try{const t=await noticeText(du.notice_identifier);const sent=t.replace(/\n+/g,' ').split(/(?<=\.)\s+/).find(x=>/forecast/i.test(x)&&/episode/i.test(x));if(sent){f.hvo=sent.trim();f.hvoT=du.sent_unixtime*1000;f.hvoUrl=du.notice_url;}}catch(e){}}
+  if(!f.ongoing){
+    try{
+      const [U,C]=await Promise.all([getDaily('UWEV'),getDaily('CRIM')]);
+      const k=Math.cos(STA.UWEV[0]*Math.PI/180),dx=(STA.CRIM[1]-STA.UWEV[1])*111.32*k,dy=(STA.CRIM[0]-STA.UWEV[0])*110.574,Lk=Math.hypot(dx,dy);
+      const mc=new Map(C.rows.map(r=>[r.t,r]));
+      const bl=U.rows.filter(r=>mc.has(r.t)).map(r=>{const c=mc.get(r.t);return {t:r.t,v:((c.e-r.e)*dx+(c.n-r.n)*dy)/Lk};});
+      const before=bl.filter(r=>r.t<last.s), target=before[before.length-1];
+      const after=bl.filter(r=>r.t>last.e+12*3600e3), post=after[0];
+      f.lastGPS=bl[bl.length-1].t; f.bl=bl; f.target=target&&target.v; f.post=post;
+      if(target&&post){
+        f.loss=target.v-post.v;
+        const w=after.slice(-6);
+        if(w.length>=4){
+          const x=w.map(r=>(r.t-w[0].t)/86400e3),y=w.map(r=>r.v),n=x.length,mx=x.reduce((a,b)=>a+b)/n,my=y.reduce((a,b)=>a+b)/n;
+          let sxy=0,sxx=0;x.forEach((xi,i)=>{sxy+=(xi-mx)*(y[i]-my);sxx+=(xi-mx)**2;});
+          const b=sxy/sxx, now=my+b*(x[n-1]-mx);
+          f.rate=b; f.now=now; f.tNow=w[n-1].t; f.recovered=(now-post.v)/(target.v-post.v);
+          if(b>0){const est=w[n-1].t+Math.max(0,(target.v-now)/b)*86400e3;f.est=est;f.win=[est+FC_CAL.p10*86400e3,est+FC_CAL.p50*86400e3,est+FC_CAL.p90*86400e3];}
+        } else f.tooSoon=true;
+      }
+    }catch(e){f.gpsErr=e.message;}
+  }
+  FC=f; renderForecast(); if(S.tab==='overview')renderOverview(); if(S.tab==='geodesy')loadBaseline(); if(S.tab==='forecast'){renderForecastTab();loadKinBaseline();}
+}
+const fd = ms => new Date(ms).toLocaleDateString(undefined,{month:'short',day:'numeric',timeZone:'Pacific/Honolulu'});
+function renderForecast(){
+  const f=FC; if(!f)return;
+  const L=f.last, eps=allEpisodes().filter(e=>/^\d+$/.test(e.n));
+  let head,body=[];
+  if(f.ongoing){head=`<span class="live">LIVE</span> Episode ${esc(L.n)} fountaining since ${esc(fmtT(L.s))}`;}
+  else{
+    const pause=(Date.now()-L.e)/86400e3;
+    head=`Paused ${pause.toFixed(1)} days since episode ${esc(L.n)} ended`;
+    body.push(`Episode ${esc(L.n)}: ${esc(fmtT(L.s))} to ${esc(fmtT(L.e))} (${((L.e-L.s)/3600e3).toFixed(1)} h of fountaining). ${L.src!=='HVO timeline'?'Times are provisional, from VONAs.':''}`);
+  }
+  if(f.hvo)body.push(`<b>Official HVO forecast</b> (${esc(fmtAgo(f.hvoT))}): “${esc(f.hvo)}”${/^https:\/\//.test(f.hvoUrl||'')?` <a href="${esc(f.hvoUrl)}" target="_blank" rel="noopener">notice</a>`:''}`);
+  else body.push('<b>Official HVO forecast:</b> no forecast sentence in the latest Kīlauea daily update.');
+  if(!f.ongoing){
+    if(f.win)body.push(`<span class="exp">Experimental, not official</span> <b>GPS estimate:</b> the UWEV–CRIM caldera baseline has recovered <b>${Math.round(f.recovered*100)}%</b> of the ${f.loss.toFixed(0)} mm it lost in episode ${esc(L.n)}, extending ${f.rate.toFixed(1)} mm/day. At that rate it regains its pre-episode level about ${esc(fd(f.est))}. Past onsets came ${FC_CAL.p10} to +${FC_CAL.p90} days after this estimate (10–90%), so the window is <b>${esc(fd(f.win[0]))} to ${esc(fd(f.win[2]))}</b>, most likely around ${esc(fd(f.win[1]))}.`);
+    else if(f.tooSoon)body.push('<b>GPS estimate:</b> needs at least 4 daily GPS solutions after the episode to measure the reinflation rate.');
+    else if(f.rate!=null)body.push(`<b>GPS estimate:</b> the caldera baseline isn't extending (${f.rate.toFixed(1)} mm/day), so no recovery date can be extrapolated.`);
+    else if(f.gpsErr)body.push(`<b>GPS estimate:</b> unavailable (${esc(f.gpsErr)}).`);
+  }
+  const html=`<div class="fcgrid"><div><h2>Kīlauea summit eruption (Halemaʻumaʻu)</h2><div class="big">${head}</div>${body.map(b=>`<p>${b}</p>`).join('')}
+    <p class="note"><a href="#forecast">Open the experimental forecast tab</a></p>
+    <details><summary class="note">How the forecast works</summary><p class="note">HVO forecasts each lava-fountaining episode from summit tilt alone. Since episode 5, the deflation recorded during an episode has been almost exactly made back by reinflation during the following pause, so an episode tends to start once the summit regains roughly the tilt it had when the previous episode began. HVO measures the reinflation rate on its summit tiltmeters (mainly UWD) and extrapolates to that level, then revises the window as the rate changes (slowdowns, precursory overflows, rain-related tilt noise). The windows are meant as ballpark estimates.</p>
+    <p class="note">Raw tilt isn't public, so this dashboard applies the same idea to the GPS baseline across the caldera (UWEV–CRIM), which shortens during each episode and lengthens during the pause. It fits a line to the last 6 daily solutions and finds when the baseline will be back to its level just before the previous episode. Reinflation slows as the pause goes on, so that line runs early. Tested on episodes 40–58 (leaving out the irregular episode 55), real onsets came a median ${FC_CAL.p50} days later (10–90%: ${FC_CAL.p10} to +${FC_CAL.p90} days), and that offset is built in. NGL's rapid daily GPS lags by about 1–2 days.</p>
+    <p class="note">Sources: <a href="https://www.usgs.gov/volcanoes/kilauea/science/eruption-information" target="_blank" rel="noopener">HVO eruption timeline</a> · <a href="https://www.bigislandvideonews.com/2026/05/17/volcano-watch-forecasting-the-next-lava-episode-at-kilauea/" target="_blank" rel="noopener">Volcano Watch: Forecasting the next lava episode</a></p></details></div>
+    <div><div class="note">Pause before each episode (days) and fountaining duration (hours)</div><div class="fcplot" style="height:210px"></div></div></div>`;
+  ['fcA','fcB'].forEach(id=>{const el=$(id);el.innerHTML=html;drawPausePlot(el.querySelector('.fcplot'));});
+}
+function drawPausePlot(div){
+  const f=FC; if(!f||!div)return; const eps=allEpisodes().filter(e=>/^\d+$/.test(e.n)), L=f.last;
+    const num=eps.filter((e,i)=>i>0),pauses=num.map(e=>{const i=eps.indexOf(e);return (e.s-eps[i-1].e)/86400e3;});
+    const tr=[{type:'bar',x:num.map(e=>+e.n),y:pauses,marker:{color:'#ff5a1f'},name:'Pause (d)',hovertemplate:'Episode %{x}: %{y:.1f}-day pause<extra></extra>'},
+      {type:'scatter',mode:'markers',x:eps.map(e=>+e.n),y:eps.map(e=>((e.e||Date.now())-e.s)/3600e3),yaxis:'y2',marker:{size:5,color:'#f2c230'},name:'Duration (h)',hovertemplate:'Episode %{x}: %{y:.1f} h<extra></extra>'}];
+    if(!f.ongoing&&L.e)tr.push({type:'bar',x:[+L.n+1],y:[(Date.now()-L.e)/86400e3],marker:{color:'rgba(255,90,31,.15)',line:{color:'#ff5a1f',width:1.5}},name:'Current pause',hovertemplate:'Current pause: %{y:.1f} d<extra></extra>'});
+    Plotly.react(div,tr,{...PLOT_BASE,showlegend:false,margin:{l:44,r:44,t:4,b:34},bargap:.15,
+      xaxis:{...AX,title:{text:'Episode',standoff:4}},yaxis:{...AX,title:'Pause before episode (days)',range:[0,Math.min(60,Math.max(...pauses,1)*1.05)]},yaxis2:{overlaying:'y',side:'right',title:'Fountaining (hours)',showgrid:false,color:'#f2c230',range:[0,40]}},{...PCONF,displayModeBar:false});
+}
+// ---------- forecast tab ----------
+// chance of onset in the next h days, given no onset yet: empirical offsets relative to the regain estimate
+function onsetProb(h){
+  if(!FC||!FC.est)return null;
+  const x0=(Date.now()-FC.est)/86400e3, surv=FC_OFFS.filter(o=>o>x0);
+  if(surv.length<5)return {overdue:true};
+  return {p:surv.filter(o=>o<=x0+h).length/surv.length,n:surv.length};
+}
+async function loadKinBaseline(){
+  if(HOSTED)return; // 5-minute solutions aren't copied to the site
+  try{
+    const [U,C]=await Promise.all([getKin('UWEV'),getKin('CRIM')]);
+    const k=Math.cos(STA.UWEV[0]*Math.PI/180),dx=(STA.CRIM[1]-STA.UWEV[1])*111.32*k,dy=(STA.CRIM[0]-STA.UWEV[0])*110.574,Lk=Math.hypot(dx,dy);
+    const mc=new Map(C.rows.map(r=>[r.t,r]));
+    const raw=U.rows.filter(r=>mc.has(r.t)).map(r=>{const c=mc.get(r.t);return {t:r.t,v:((c.e-r.e)*dx+(c.n-r.n)*dy)/Lk};});
+    // hourly medians
+    const byH=new Map();raw.forEach(r=>{const h=Math.floor(r.t/3600e3);(byH.get(h)||byH.set(h,[]).get(h)).push(r.v);});
+    const med=a=>{a=[...a].sort((x,y)=>x-y);return a[Math.floor(a.length/2)];};
+    let hourly=[...byH].filter(([,a])=>a.length>=6).map(([h,a])=>({t:h*3600e3+1800e3,v:med(a)})).sort((a,b)=>a.t-b.t);
+    // tie the relative kinematic series to the daily solutions: median of (daily − mean of that UTC day's hourly values)
+    const bl=FC&&FC.bl; if(!bl)return;
+    const dayMean=new Map();hourly.forEach(r=>{const d=Math.floor(r.t/86400e3);(dayMean.get(d)||dayMean.set(d,[]).get(d)).push(r.v);});
+    const diffs=bl.map(r=>{const a=dayMean.get(Math.floor(r.t/86400e3));return a&&a.length>=18?r.v-a.reduce((x,y)=>x+y)/a.length:null;}).filter(v=>v!=null);
+    if(diffs.length<2)throw new Error('kinematic and daily series do not overlap');
+    const off=med(diffs); hourly=hourly.map(r=>({t:r.t,v:r.v+off}));
+    S.kinBL={hourly,via:U.via,tied:diffs.length};
+  }catch(e){S.kinBL={err:e.message};}
+  renderForecastTab();
+}
+$('fcwin').addEventListener('change',e=>{store.set('fcwin',e.target.value);renderForecastTab();});
+$('fcwin').value=store.get('fcwin','90');
+const PROB_H=[[1,'24 hours'],[1.5,'36 hours'],[2,'48 hours'],[3,'72 hours'],[7,'1 week']];
+function probBox(){
+  const rows=PROB_H.map(([d,lab])=>{const o=onsetProb(d);const v=!o?'–':o.overdue?'overdue':Math.round(o.p*100)+'%';
+    return `<tr><td>${lab}</td><td class="pv">${v}</td><td><span class="pbar" style="width:${o&&!o.overdue?Math.round(o.p*100):0}%"></span></td></tr>`;}).join('');
+  return `<div class="stat probbox"><div class="k" style="margin-bottom:4px"><span class="exp">Experimental, not official</span><br>Chance fountaining starts within the next…</div><table>${rows}</table></div>`;
+}
+function drawBaselinePlot(div,days){
+  const f=FC; if(!f||!f.bl)return; const eps=allEpisodes().filter(e=>/^\d+$/.test(e.n)), L=f.last, T=f.target, rel=v=>v-T;
+  const kin=S.kinBL&&S.kinBL.hourly;
+  const t0=Date.now()-days*86400e3;
+  const bl=f.bl.filter(r=>r.t>=t0);
+  const tEnd=Math.max(Date.now()+86400e3,f.win?f.win[2]+86400e3:0);
+  const shapes=epShapes().concat([
+    {type:'rect',xref:'paper',yref:'y',x0:0,x1:1,y0:FC_OVER.p10,y1:FC_OVER.p90,fillcolor:'rgba(242,194,48,.10)',line:{width:0},layer:'below'},
+    {type:'line',xref:'paper',yref:'y',x0:0,x1:1,y0:0,y1:0,line:{color:'#f2c230',width:1.5,dash:'dash'}}]);
+  if(f.win)shapes.push({type:'rect',xref:'x',yref:'paper',x0:new Date(f.win[0]),x1:new Date(f.win[2]),y0:0,y1:1,fillcolor:'rgba(242,194,48,.12)',line:{width:1,color:'rgba(242,194,48,.5)',dash:'dot'},layer:'below'});
+  // onset level of each past episode: short horizontal tick ending at its onset
+  const onset=eps.filter(e=>e.s>=t0-20*86400e3).map(e=>{const b=f.bl.filter(r=>r.t<e.s);return b.length?{n:e.n,t:e.s,v:rel(b[b.length-1].v)}:null;}).filter(Boolean);
+  const traces=[
+    {type:'scatter',mode:'markers',x:bl.map(r=>new Date(r.t)),y:bl.map(r=>rel(r.v)),marker:{size:5,color:'#9a9a96'},name:'Daily GPS',hovertemplate:'%{y:.0f} mm (daily)<br>%{x|%b %d}<extra></extra>'},
+    {type:'scatter',mode:'lines+markers+text',x:onset.flatMap(o=>[new Date(o.t-3*86400e3),new Date(o.t),null]),y:onset.flatMap(o=>[o.v,o.v,null]),
+      text:onset.flatMap(o=>['', 'ep '+o.n,'']),textposition:'top center',textfont:{color:'#ff8c5a',size:11},marker:{size:onset.flatMap(()=>[0,7,0]),color:'#ff5a1f'},line:{color:'#ff5a1f',width:2},name:'Onset level',hovertemplate:'%{text} began at %{y:.0f} mm<extra></extra>'}];
+  if(kin&&kin.length)traces.push({type:'scatter',mode:'lines',x:kin.filter(r=>r.t>=t0).map(r=>new Date(r.t)),y:kin.filter(r=>r.t>=t0).map(r=>rel(r.v)),line:{color:'#ffffff',width:1.4},name:'Hourly (kinematic)',hovertemplate:'%{y:.0f} mm (hourly)<br>%{x|%b %d %H:%M} UTC<extra></extra>'});
+  if(f.rate>0&&f.tNow){const tt=[f.tNow,Math.min(tEnd,f.tNow+((FC_OVER.p90-rel(f.now))/f.rate)*86400e3)];traces.push({type:'scatter',mode:'lines',x:tt.map(t=>new Date(t)),y:tt.map(t=>rel(f.now)+f.rate*(t-f.tNow)/86400e3),line:{color:'#ffb08a',width:1.5,dash:'dot'},name:'Extrapolation',hoverinfo:'skip'});}
+  Plotly.react(div,traces,{...PLOT_BASE,showlegend:false,shapes,margin:{l:64,r:16,t:10,b:36},
+    xaxis:{...AX,type:'date',range:[new Date(t0),new Date(tEnd)]},yaxis:{...AX,title:`mm relative to level at episode ${L.n} onset`,zeroline:false}},PCONF);
+}
+function renderForecastTab(){
+  if(S.tab!=='forecast'||!FC)return;
+  const f=FC, eps=allEpisodes().filter(e=>/^\d+$/.test(e.n)), L=f.last;
+  if(!f.bl){$('fcsub').textContent=f.ongoing?`Episode ${L.n} is fountaining now.`:'GPS baseline not loaded yet'+(f.gpsErr?` (${f.gpsErr})`:'')+'.';return;}
+  const T=f.target, rel=v=>v-T;                         // plot everything relative to the previous onset level
+  const kin=S.kinBL&&S.kinBL.hourly, kinLast=kin&&kin.length?kin[kin.length-1]:null;
+  const gapNow=kinLast?rel(kinLast.v):(f.now!=null?rel(f.now):null);
+  const pct=o=>!o?'–':o.overdue?'overdue':Math.round(o.p*100)+'%';
+  const stat=(v,k)=>`<div class="stat"><div class="v">${esc(v)}</div><div class="k">${esc(k)}</div></div>`;
+  $('fcstats').innerHTML=f.ongoing?stat('LIVE',`Episode ${L.n} fountaining since ${fmtT(L.s)}`):[probBox(),
+    stat(gapNow==null?'–':(gapNow>=0?'+':'')+gapNow.toFixed(0)+' mm',`baseline vs. level at episode ${L.n} onset`+(kinLast?` (hourly GPS, ${fmtAgo(kinLast.t)})`:' (daily GPS)')),
+    stat(f.rate!=null?(f.rate>=0?'+':'')+f.rate.toFixed(1)+' mm/day':'–','reinflation rate, last 6 days'),
+    stat(f.recovered!=null?Math.round(f.recovered*100)+'%':'–',`of the ${f.loss!=null?f.loss.toFixed(0):'?'} mm lost in episode ${L.n} regained`),
+    stat(f.win?`${fd(f.win[0])}–${fd(f.win[2])}`:'–','experimental GPS window (10–90%)')].join('');
+  drawBaselinePlot('fcplot',+$('fcwin').value);
+  const kinTxt=S.kinBL?(S.kinBL.err?(/403/.test(S.kinBL.err)?' No hourly line: USGS is currently refusing requests for its 5-minute GPS solutions.':` Hourly GPS unavailable (${S.kinBL.err}).`):` Hourly line: 5-minute kinematic solutions, median per hour, tied to the daily series over ${S.kinBL.tied} overlapping days.`):HOSTED?'':' Loading hourly GPS…';
+  $('fcsub').textContent=`Zero is the baseline level just before episode ${L.n} began. Latest daily solution ${new Date(f.lastGPS).toISOString().slice(0,10)}.`+kinTxt;
+  // probability curve
+  if(f.est){
+    const hs=[];for(let h=0.25;h<=14;h+=0.25)hs.push(h);
+    const ps=hs.map(h=>{const o=onsetProb(h);return o&&!o.overdue?o.p*100:null;});
+    Plotly.react('fcprob',[{type:'scatter',mode:'lines',x:hs,y:ps,line:{color:'#ff5a1f',width:2},hovertemplate:'Within %{x} days: %{y:.0f}%<extra></extra>'}],
+      {...PLOT_BASE,margin:{l:50,r:12,t:6,b:40},xaxis:{...AX,title:'Days from now'},yaxis:{...AX,title:'Chance of onset (%)',range:[0,100]}},{...PCONF,displayModeBar:false});
+  } else Plotly.purge('fcprob');
+  // overshoot bars
+  const lv=eps.map(e=>{const b=f.bl.filter(r=>r.t<e.s);return b.length?{n:+e.n,v:b[b.length-1].v}:null;}).filter(Boolean).filter(o=>o.n>=39);
+  const ov=lv.slice(1).map((o,i)=>({n:o.n,d:o.v-lv[i].v}));
+  Plotly.react('fcover',[{type:'bar',x:ov.map(o=>o.n),y:ov.map(o=>o.d),marker:{color:ov.map(o=>Math.abs(o.d)>30?'#666':'#f2c230')},hovertemplate:'Episode %{x}: %{y:.0f} mm vs previous onset<extra></extra>'}],
+    {...PLOT_BASE,margin:{l:50,r:12,t:6,b:40},xaxis:{...AX,title:'Episode',dtick:2},yaxis:{...AX,title:'mm',range:[-15,30]},
+     annotations:ov.filter(o=>o.d>30).map(o=>({x:o.n,y:28,text:`+${o.d.toFixed(0)} (after Sep–Oct intrusion)`,showarrow:false,font:{size:10,color:'#9a9a96'},xanchor:'right'}))},{...PCONF,displayModeBar:false});
+  $('fcmethod').innerHTML=`<p><b>This is an experiment.</b> It has been tested only on past episodes, using the same data that calibrated it, and has not been reviewed or endorsed by USGS or HVO.</p>
+  <p>HVO forecasts episodes from summit tilt: since episode 5, each pause has made back about the deflation of the preceding episode, so the next onset is expected when tilt returns to roughly the level at which the previous episode began. Raw tilt isn't public, so this tab uses the UWEV–CRIM GPS baseline across the caldera, which lengthens as the summit reinflates and shortens abruptly during each episode.</p>
+  <p>The estimate fits a line to the last 6 daily baseline values and extrapolates to the previous onset level. Reinflation slows through a pause, so on its own that line runs early. To correct for this, it was tested on episodes 40–58 (leaving out 55, which followed new vents and an intrusion). Forecasts made 1 to 10 days before each onset (${FC_OFFS.length} forecasts from 18 episodes) show how many days after the extrapolated date each onset actually came (median ${FC_CAL.p50} d, 10–90%: ${FC_CAL.p10} to ${FC_CAL.p90} d). The 24-hour, 48-hour and 7-day chances apply that spread to today's estimate, counting only outcomes still possible given no onset yet.</p>
+  <p>Caveats: 18 episodes is a small sample. Daily GPS (NGL rapid solutions) lags about 1–2 days${HOSTED?'':'; the hourly line, when USGS provides it, is more current but noisier'}. The model can't foresee a change in magma supply, an intrusion, precursory overflows that bleed off pressure, or a reset like Sep–Oct 2026, when onsets came 134 mm above the old level. Treat HVO's official window as authoritative: ${f.hvo?`“${esc(f.hvo)}”`:'none in the latest update'}.</p>`;
+}
+
+// ---------- overview tab ----------
+async function renderOverview(){
+  if(S.tab!=='overview')return;
+  const now=Date.now(), f=FC, parts=[];
+  // eruption status
+  if(f&&f.last){
+    if(f.ongoing)parts.push(`<div class="big" style="font:600 26px/1.15 'IBM Plex Sans Condensed',sans-serif;color:#ffb08a"><span class="live">LIVE</span> Episode ${esc(f.last.n)} fountaining since ${esc(fmtT(f.last.s))}</div>`);
+    else{
+      const o1=onsetProb(1),o2=onsetProb(2),pc=o=>!o?'–':o.overdue?'overdue':Math.round(o.p*100)+'%';
+      parts.push(`<div style="font:600 30px/1.1 'IBM Plex Sans Condensed',sans-serif;color:#ffb08a">Paused ${((now-f.last.e)/86400e3).toFixed(1)} days</div>
+      <p>Kīlauea's Halemaʻumaʻu eruption has been paused since episode ${esc(f.last.n)} ended at ${esc(fmtT(f.last.e))}.`+
+      (f.now!=null&&f.target!=null?` The caldera GPS baseline is ${Math.abs(f.now-f.target).toFixed(0)} mm ${f.now<f.target?'short of':'above'} its level at the start of episode ${esc(f.last.n)} (${f.recovered!=null?Math.round(f.recovered*100)+'% recovered':''}).`:'')+
+      (f.win?` <span class="exp">Experimental, not official</span> GPS-based chance of onset: <b>${pc(o1)}</b> in 24 h, <b>${pc(o2)}</b> in 48 h; GPS window ${esc(fd(f.win[0]))} to ${esc(fd(f.win[2]))}.`:'')+
+      (f.hvo?` Official HVO forecast: “${esc(f.hvo)}”`:'')+`</p>`);
+    }
+  } else parts.push('<p class="note">Loading eruption status…</p>');
+  // latest USGS update for Kīlauea
+  const du=(S.notices||[]).find(n=>/hi3/.test(n.volcano_cds_csv||''))||(S.notices||[])[0];
+  if(du){
+    let summ='';
+    try{const t=await noticeText(du.notice_identifier);const paras=t.split(/\n+/).map(x=>x.trim()).filter(Boolean);
+      const i=paras.findIndex(x=>/^overview:?$/i.test(x));
+      const take=[];for(const x of (i>=0?paras.slice(i+1):paras.slice(1))){if(/:$/.test(x)&&take.length)break;if(!/:$/.test(x))take.push(x);if(take.length>=2)break;}
+      summ=take.join(' ');}catch(e){summ='(Could not load the notice text.)';}
+    parts.push(`<h3>Latest USGS update: ${esc(du.notice_type_title)}, ${esc(fmtT(du.sent_unixtime*1000))} (${esc(fmtAgo(du.sent_unixtime*1000))})</h3><p>${esc(summ)} ${/^https:\/\//.test(du.notice_url||'')?`<a href="${esc(du.notice_url)}" target="_blank" rel="noopener">Full update</a>`:''}</p>`);
+  }
+  // Kīlauea seismicity, last 24 and 48 h
+  if(S.lastQuake){
+    const [a,b,c,d]=REGIONS.kilauea.box,mm=+minmagEl.value;
+    const kil=[...S.events.values()].filter(e=>e.lat>=a&&e.lat<=b&&e.lon>=c&&e.lon<=d&&e.mag>=mm);
+    const avg=kil.filter(e=>e.t>=now-S.fetched.days*86400e3).length/(S.fetched.days||1);
+    const desc=h=>{const ev=kil.filter(e=>e.t>=now-h*3600e3);if(!ev.length)return `no located earthquakes M≥${mm.toFixed(1)}`;
+      const big=ev.reduce((m,e)=>e.mag>m.mag?e:m);const sh=ev.filter(e=>e.dep<5).length,dp=ev.filter(e=>e.dep>20).length;
+      return `<b>${ev.length}</b> earthquake${ev.length>1?'s':''} M≥${mm.toFixed(1)} (${sh} shallower than 5 km, ${dp} deeper than 20 km); largest M${big.mag.toFixed(1)} at ${big.dep.toFixed(1)} km, ${esc(big.place)}, ${esc(fmtT(big.t))}`;};
+    parts.push(`<h3>Kīlauea seismicity</h3><p>Last 24 h: ${desc(24)}.</p><p>Last 48 h: ${desc(48)}.</p><p class="note">Kīlauea tab area (includes the Pāhala deep cluster). The ${S.fetched.days}-day average is ${avg.toFixed(1)} per day. <a href="#kilauea">Map and cross sections</a></p>`);
+  } else parts.push('<p class="note">Loading earthquakes…</p>');
+  $('ovtext').innerHTML=`<h2>Kīlauea now</h2>`+parts.join('');
+  if(f&&f.bl){drawBaselinePlot('ovbl',90);$('ovblsub').innerHTML=`Zero is the level just before episode ${esc(f.last.n)} began. Orange ticks: level at each earlier onset. Shaded: where past onsets happened. Latest daily GPS ${new Date(f.lastGPS).toISOString().slice(0,10)}. <a href="#forecast">Forecast details</a>`;} else $('ovblsub').textContent=f&&f.gpsErr?`GPS not loaded: ${f.gpsErr}`:'Loading GPS…';
+  drawPausePlot($('ovpause'));
+}
+
+// ---------- 24 h summary ----------
+async function renderSummary(){
+  if(S.tab!=='updates')return;
+  const now=Date.now(),day=now-86400e3,mm=+minmagEl.value;
+  const all=[...S.events.values()].filter(e=>e.t>=day&&e.mag>=mm);
+  const inR=k=>{const [a,b,c,d]=REGIONS[k].box;return all.filter(e=>e.lat>=a&&e.lat<=b&&e.lon>=c&&e.lon<=d);};
+  const big=all.reduce((m,e)=>!m||e.mag>m.mag?e:m,null);
+  const rate60=[...S.events.values()].filter(e=>e.mag>=mm&&e.t>=now-S.fetched.days*86400e3).length/(S.fetched.days||1);
+  const li=[];
+  if(!S.lastQuake)li.push('Earthquake catalog still loading.');
+  else{
+    li.push(`<b>${all.length}</b> earthquakes M≥${mm.toFixed(1)} located on or near the island in the last 24 h (Kīlauea tab area ${inR('kilauea').length}, Mauna Loa tab area ${inR('maunaloa').length}; the two areas overlap near Pāhala); the ${S.fetched.days}-day average is ${rate60.toFixed(1)} per day.`);
+    if(big)li.push(`Largest: <b>M${big.mag.toFixed(1)}</b> ${esc(big.mt)} at ${big.dep.toFixed(1)} km depth, ${esc(big.place)}, ${esc(fmtT(big.t))}${/^https:\/\//.test(big.url)?` (<a href="${esc(big.url)}" target="_blank" rel="noopener">event page</a>)`:''}.`);
+    const deep=all.filter(e=>e.dep>20).length; if(all.length)li.push(`${deep} of them deeper than 20 km (mantle / Pāhala-type), ${all.filter(e=>e.dep<5).length} shallower than 5 km.`);
+  }
+  const k=S.alerts&&S.alerts.find(v=>v.volcano_cd==='hi3'),m=S.alerts&&S.alerts.find(v=>v.volcano_cd==='hi6');
+  if(k||m)li.push(`Alert levels: Kīlauea ${esc(k?.alert_level)}/${esc(k?.color_code)}, Mauna Loa ${esc(m?.alert_level)}/${esc(m?.color_code)}.`);
+  const recentN=S.notices.filter(n=>n.sent_unixtime*1000>=day);
+  if(S.notices.length)li.push(recentN.length?`${recentN.length} HVO notice(s) in the last 24 h: ${recentN.map(n=>esc(n.notice_type_title)).join(', ')}.`:`No HVO notices in the last 24 h; the latest is a ${esc(S.notices[0].notice_type_title)} from ${esc(fmtAgo(S.notices[0].sent_unixtime*1000))}.`);
+  const vona=S.vonas[0]; if(vona)li.push(`Latest VONA (${esc(fmtAgo(vona.sent_unixtime*1000))}): ${esc(vona.synopsis_complete)}`);
+  if(FC&&!FC.ongoing&&FC.last)li.push(`Kīlauea eruption paused ${((now-FC.last.e)/86400e3).toFixed(1)} days since episode ${esc(FC.last.n)}`+(FC.win?`; experimental GPS window for the next episode (not an official forecast) ${esc(fd(FC.win[0]))} to ${esc(fd(FC.win[2]))}.`:'.'));
+  if(FC&&FC.ongoing)li.push(`<b>Episode ${esc(FC.last.n)} lava fountaining is under way</b> (since ${esc(fmtT(FC.last.s))}).`);
+  li.push('<span id="gpsline">GPS: checking UWEV and the UWEV–CRIM caldera baseline…</span>');
+  $('sum24').innerHTML=li.map(x=>`<li>${x}</li>`).join('');
+  try{
+    const [U,C]=await Promise.all([getDaily('UWEV'),getDaily('CRIM')]);
+    const r=U.rows, L=r[r.length-1], p1=r[r.length-2], p7=r.find(x=>x.t>=L.t-7*86400e3);
+    const mb=new Map(C.rows.map(x=>[x.t,x]));
+    const k2=Math.cos(STA.UWEV[0]*Math.PI/180),dx=(STA.CRIM[1]-STA.UWEV[1])*111.32*k2,dy=(STA.CRIM[0]-STA.UWEV[0])*110.574,Lk=Math.hypot(dx,dy);
+    const bl=x=>{const c=mb.get(x.t);return c?((c.e-x.e)*dx+(c.n-x.n)*dy)/Lk:null;};
+    const b7=(bl(L)!=null&&bl(p7)!=null)?bl(L)-bl(p7):null;
+    const p3=r.find(x=>x.t>=L.t-3*86400e3), b3=(bl(L)!=null&&p3&&bl(p3)!=null)?bl(L)-bl(p3):null;
+    const sg=v=>(v>=0?'+':'')+v.toFixed(0);
+    const el=$('gpsline'); if(el)el.innerHTML=`GPS (latest daily solution ${new Date(L.t).toISOString().slice(0,10)}): UWEV up ${sg(L.u-p1.u)} mm over the last day and ${sg(L.u-p7.u)} mm over 7 days`+(b7!=null?`; UWEV–CRIM caldera baseline ${sg(b3)} mm over 3 days and ${sg(b7)} mm over 7 days`+(b3!=null&&Math.abs(b3)>=5?` (the 3-day ${b3>0?'extension suggests summit inflation':'contraction suggests summit deflation'})`:'')+'.':'.')+` Daily solutions lag real time by about a day.`;
+  }catch(e){const el=$('gpsline');if(el)el.textContent='GPS: could not load UWEV/CRIM ('+e.message+').';}
+}
+
+// ---------- boot & timers ----------
+setupHosted();
+fillGPSPickers();
+const startTab=(location.hash.slice(1) in REGIONS||['overview','geodesy','updates','forecast'].includes(location.hash.slice(1)))?location.hash.slice(1):store.get('tab','overview');
+showTab(startTab);
+addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(h&&h!==S.tab&&(h in REGIONS||['overview','geodesy','updates','forecast'].includes(h)))showTab(h);});
+fetchQuakes(true); loadAlerts(); loadNotices();
+setInterval(()=>{fetchQuakes(Date.now()-S.lastFull>30*60e3);},60e3);
+setInterval(()=>{if(S.tab==='updates')renderCams();if(S.tab==='overview')renderCams('ovcams',CAMS.slice(0,8));},60e3);
+setInterval(()=>{if(S.tab==='overview')renderOverview();},60e3);
+setInterval(()=>{loadAlerts();loadNotices();},5*60e3);
+setInterval(()=>{if(S.tab==='geodesy')loadTilt();},10*60e3);
+setInterval(()=>{if(S.tab==='geodesy'){loadGPSView();}},30*60e3);
+setInterval(()=>{if(S.tab==='updates')renderSummary();},60e3);
+setInterval(()=>{if(S.tab==='forecast')loadKinBaseline();},15*60e3);
+setInterval(()=>{S.gps={};computeForecast();},60*60e3);
+}
+</script>
+</body>
+</html>

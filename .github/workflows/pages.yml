@@ -1,0 +1,47 @@
+name: Publish dashboard
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "23 */6 * * *"   # every 6 hours; NGL's daily solutions change about once a day
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v6
+      # Earlier GPS copies, so unchanged files aren't downloaded from NGL again
+      - uses: actions/cache@v4
+        with:
+          path: gps
+          key: gps-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: gps-
+      - name: Copy GPS files from the Nevada Geodetic Laboratory
+        run: python3 scripts/fetch_gps.py gps
+      - name: Assemble the site
+        run: |
+          mkdir -p _site/data
+          cp index.html _site/
+          cp -r gps _site/data/gps
+          rm -f _site/data/gps/.state.json
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4
